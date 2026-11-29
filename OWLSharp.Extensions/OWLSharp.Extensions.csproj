@@ -3,7 +3,7 @@
     <AssemblyTitle>OWLSharp.Extensions</AssemblyTitle>
     <AssemblyName>OWLSharp.Extensions</AssemblyName>
     <AssemblyVersion>$(Version)</AssemblyVersion>
-    <Version>5.0.1</Version>
+    <Version>5.0.2</Version>
     <Authors>Marco De Salvo</Authors>
     <Copyright>Marco De Salvo</Copyright>
     <Description>OWLSharp extensions for working with LinkedData ontologies and vocabularies (SKOS, GEOSPARQL, OWL-TIME)</Description>
@@ -42,7 +42,7 @@
     <Optimize>true</Optimize>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="OWLSharp" Version="5.0.1" />
+    <PackageReference Include="OWLSharp" Version="5.0.2" />
   </ItemGroup>
   <ItemGroup>
     <!-- TIME ontologies -->
