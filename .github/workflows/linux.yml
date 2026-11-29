@@ -3,6 +3,7 @@ name: linux
 on:
   push:
     branches: [ master ]
+    paths-ignore: [ 'docs/**' ]
 
 jobs:
   linux:

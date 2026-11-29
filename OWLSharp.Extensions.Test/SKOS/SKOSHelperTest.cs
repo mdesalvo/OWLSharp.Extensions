@@ -43,7 +43,7 @@ public class SKOSHelperTest
         Assert.HasCount(47, ontology.ObjectPropertyAxioms);
         Assert.HasCount(1, ontology.DataPropertyAxioms);
         Assert.HasCount(0, ontology.AssertionAxioms);
-        Assert.HasCount(58, ontology.AnnotationAxioms);
+        Assert.HasCount(156, ontology.AnnotationAxioms);
 
         Assert.IsTrue(ontology.DeclarationAxioms.TrueForAll(axiom => axiom.IsImport));
         Assert.IsTrue(ontology.ClassAxioms.TrueForAll(axiom => axiom.IsImport));
@@ -68,7 +68,7 @@ public class SKOSHelperTest
         Assert.HasCount(47, ontology.ObjectPropertyAxioms);
         Assert.HasCount(1, ontology.DataPropertyAxioms);
         Assert.HasCount(0, ontology.AssertionAxioms);
-        Assert.HasCount(58, ontology.AnnotationAxioms);
+        Assert.HasCount(156, ontology.AnnotationAxioms);
     }
 
     [TestMethod]
