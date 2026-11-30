@@ -41,9 +41,9 @@ public class GEOHelperTest
         Assert.HasCount(109, ontology.DeclarationAxioms);
         Assert.HasCount(25, ontology.ClassAxioms);
         Assert.HasCount(85, ontology.ObjectPropertyAxioms);
-        Assert.HasCount(32, ontology.DataPropertyAxioms);
+        Assert.HasCount(45, ontology.DataPropertyAxioms);
         Assert.HasCount(0, ontology.AssertionAxioms);
-        Assert.HasCount(0, ontology.AnnotationAxioms);
+        Assert.HasCount(221, ontology.AnnotationAxioms);
 
         Assert.IsTrue(ontology.DeclarationAxioms.TrueForAll(axiom => axiom.IsImport));
         Assert.IsTrue(ontology.ClassAxioms.TrueForAll(axiom => axiom.IsImport));
@@ -76,9 +76,9 @@ public class GEOHelperTest
         Assert.HasCount(109, ontology.DeclarationAxioms);
         Assert.HasCount(25, ontology.ClassAxioms);
         Assert.HasCount(85, ontology.ObjectPropertyAxioms);
-        Assert.HasCount(32, ontology.DataPropertyAxioms);
+        Assert.HasCount(45, ontology.DataPropertyAxioms);
         Assert.HasCount(0, ontology.AssertionAxioms);
-        Assert.HasCount(0, ontology.AnnotationAxioms);
+        Assert.HasCount(221, ontology.AnnotationAxioms);
     }
 
     [TestMethod]

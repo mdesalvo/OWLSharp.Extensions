@@ -1,0 +1,32 @@
+# The manual's index. The order here is the reading order: the pager at the foot of every page follows it.
+- group: Welcome
+  pages:
+    - { title: OWLSharp.Extensions at a glance, url: / }
+    - { title: Getting started, url: /getting-started/ }
+    - { title: Meet Vallerosa, url: /vallerosa/ }
+- group: Vocabularies
+  pages:
+    - { title: Vocabularies at a glance, url: /skos/, overview: true }
+    - { title: Concept schemes and concepts, url: /skos/concepts/, blurb: "Grapes as concepts of the wine list: a heading is not a class." }
+    - { title: Hierarchies and associations, url: /skos/hierarchies/, blurb: "Broader and narrower concepts, related ones: every dessert of the valley, every partner of Sangiovese." }
+    - { title: Labels and notations, url: /skos/labels/, blurb: "Preferred, alternative and hidden labels, SKOS-XL labels and codes: Sangioveto, Morellino and Nielluccio are one grape." }
+    - { title: Mappings and collections, url: /skos/mappings/, blurb: "Link the categories of 2 wine guides, gather the grapes of a blend." }
+    - { title: Validating a vocabulary, url: /skos/validator/, blurb: "The 10 checks of the SKOS validator on a sloppy scheme." }
+- group: Time
+  pages:
+    - { title: Time at a glance, url: /time/, overview: true }
+    - { title: Instants and intervals, url: /time/instants-intervals/, blurb: "Harvests, ageing and sales as temporal features: when each wine was made and sold." }
+    - { title: Calendars, positions and durations, url: /time/calendars/, blurb: "Coordinates, extents, reference systems and conversions, down to the clays of Le Crete." }
+    - { title: Allen relations, url: /time/allen-relations/, blurb: "Before, meets, during, overlaps: how 2 intervals stand to each other." }
+    - { title: Temporal reasoning, url: /time/reasoner/, blurb: "Deduce the relations between intervals that nobody stated." }
+    - { title: Temporal validation, url: /time/validator/, blurb: "Find the relations between intervals that contradict each other." }
+- group: Space
+  pages:
+    - { title: Space at a glance, url: /geo/, overview: true }
+    - { title: Features and geometries, url: /geo/features/, blurb: "Points, lines and areas: the cellar, the subzones, the vineyards, the shops and the van round." }
+    - { title: Measures and derived geometries, url: /geo/measures/, blurb: "Distances, lengths, areas, buffers, centroids, hulls and envelopes." }
+    - { title: Spatial relations, url: /geo/relations/, blurb: "Near, north of, within, touching, crossing: how features stand to each other." }
+    - { title: Where grapes grow and wines go, url: /geo/distribution/, blurb: "The hectares of each grape and the bottles of each direction." }
+- group: Beyond
+  pages:
+    - { title: Going further, url: /going-further/ }

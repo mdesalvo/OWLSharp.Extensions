@@ -41,11 +41,11 @@ public class TIMEHelperTest : TIMETestOntology
         Assert.IsTrue(ontology.Imports.Any(import => string.Equals(import.IRI, RDFVocabulary.TIME.GREG.DEREFERENCE_URI, StringComparison.Ordinal)));
         Assert.IsTrue(ontology.Imports.Any(import => string.Equals(import.IRI, RDFVocabulary.TIME.THORS.DEREFERENCE_URI, StringComparison.Ordinal)));
         Assert.HasCount(123, ontology.DeclarationAxioms);
-        Assert.HasCount(62, ontology.ClassAxioms);
+        Assert.HasCount(71, ontology.ClassAxioms);
         Assert.HasCount(119, ontology.ObjectPropertyAxioms);
-        Assert.HasCount(25, ontology.DataPropertyAxioms);
+        Assert.HasCount(43, ontology.DataPropertyAxioms);
         Assert.HasCount(89, ontology.AssertionAxioms);
-        Assert.HasCount(2, ontology.AnnotationAxioms);
+        Assert.HasCount(379, ontology.AnnotationAxioms);
 
         Assert.IsTrue(ontology.DeclarationAxioms.TrueForAll(axiom => axiom.IsImport));
         Assert.IsTrue(ontology.ClassAxioms.TrueForAll(axiom => axiom.IsImport));
@@ -70,11 +70,11 @@ public class TIMEHelperTest : TIMETestOntology
 
         Assert.HasCount(3, ontology.Imports);
         Assert.HasCount(123, ontology.DeclarationAxioms);
-        Assert.HasCount(62, ontology.ClassAxioms);
+        Assert.HasCount(71, ontology.ClassAxioms);
         Assert.HasCount(119, ontology.ObjectPropertyAxioms);
-        Assert.HasCount(25, ontology.DataPropertyAxioms);
+        Assert.HasCount(43, ontology.DataPropertyAxioms);
         Assert.HasCount(89, ontology.AssertionAxioms);
-        Assert.HasCount(2, ontology.AnnotationAxioms);
+        Assert.HasCount(379, ontology.AnnotationAxioms);
     }
 
     [TestMethod]
@@ -86,11 +86,11 @@ public class TIMEHelperTest : TIMETestOntology
 
         Assert.HasCount(3, ontology.Imports);
         Assert.HasCount(109, ontology.DeclarationAxioms);
-        Assert.HasCount(56, ontology.ClassAxioms);
+        Assert.HasCount(65, ontology.ClassAxioms);
         Assert.HasCount(94, ontology.ObjectPropertyAxioms);
-        Assert.HasCount(25, ontology.DataPropertyAxioms);
+        Assert.HasCount(43, ontology.DataPropertyAxioms);
         Assert.HasCount(89, ontology.AssertionAxioms);
-        Assert.HasCount(2, ontology.AnnotationAxioms);
+        Assert.HasCount(351, ontology.AnnotationAxioms);
     }
 
     [TestMethod]
