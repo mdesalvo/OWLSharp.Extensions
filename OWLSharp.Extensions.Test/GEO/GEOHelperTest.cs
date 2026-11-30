@@ -3580,5 +3580,46 @@ public class GEOHelperTest
         await Assert.ThrowsExactlyAsync<OWLException>(async () => await GEOHelper.GetBufferAroundFeatureAsync(
             new OWLLiteral(new RDFTypedLiteral("POLYGON EMPTY", RDFModelEnums.RDFDatatypes.GEOSPARQL_WKT)), 500));
     }
+    [TestMethod]
+    public async Task ShouldGetFeaturesDirectionOnProjectionCenteredOnFeatureAsync()
+    {
+        //A shop 2.4 km south of a cellar and 0.0008 degrees east of it: a projection centered far away would tilt it west
+        OWLOntology geoOntology = new OWLOntology();
+        geoOntology.DeclarePointFeature(new OWLNamedIndividual(new RDFResource("ex:Cellar")), new GEOPoint(new RDFResource("ex:CellarGeom"), (11.33, 43.34)));
+        geoOntology.DeclarePointFeature(new OWLNamedIndividual(new RDFResource("ex:Shop")), new GEOPoint(new RDFResource("ex:ShopGeom"), (11.3308, 43.3188)));
+
+        List<OWLNamedIndividual> southEast = await GEOHelper.GetFeaturesDirectionAsync(geoOntology, new OWLNamedIndividual(new RDFResource("ex:Cellar")), GEOEnums.GeoDirections.SouthEast);
+        List<OWLNamedIndividual> southWest = await GEOHelper.GetFeaturesDirectionAsync(geoOntology, new OWLNamedIndividual(new RDFResource("ex:Cellar")), GEOEnums.GeoDirections.SouthWest);
+        Assert.IsTrue(southEast.Any(feature => feature.GetIRI().Equals(new RDFResource("ex:Shop"))));
+        Assert.IsEmpty(southWest);
+
+        //Literal overload
+        OWLLiteral cellarLiteral = new OWLLiteral(new RDFTypedLiteral("POINT(11.33 43.34)", RDFModelEnums.RDFDatatypes.GEOSPARQL_WKT));
+        Assert.IsTrue((await GEOHelper.GetFeaturesDirectionAsync(geoOntology, cellarLiteral, GEOEnums.GeoDirections.SouthEast)).Any(feature => feature.GetIRI().Equals(new RDFResource("ex:Shop"))));
+        Assert.IsFalse((await GEOHelper.GetFeaturesDirectionAsync(geoOntology, cellarLiteral, GEOEnums.GeoDirections.SouthWest)).Any(feature => feature.GetIRI().Equals(new RDFResource("ex:Shop"))));
+    }
+
+    [TestMethod]
+    public async Task ShouldRejectNonWGS84GeometryOfOntologyAsync()
+    {
+        //A feature whose geometry names another reference system, in WKT (Monte Mario / Italy zone 1) or in GML (Web Mercator)
+        OWLOntology geoOntology = new OWLOntology();
+        geoOntology.DeclarePointFeature(new OWLNamedIndividual(new RDFResource("ex:Cellar")), new GEOPoint(new RDFResource("ex:CellarGeom"), (11.33, 43.34)));
+        geoOntology.DeclareAssertionAxiom(new OWLClassAssertion(RDFVocabulary.GEOSPARQL.FEATURE.ToEntity<OWLClass>(), new OWLNamedIndividual(new RDFResource("ex:GaussBoaga"))));
+        geoOntology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(RDFVocabulary.GEOSPARQL.DEFAULT_GEOMETRY.ToEntity<OWLObjectProperty>(), new OWLNamedIndividual(new RDFResource("ex:GaussBoaga")), new OWLNamedIndividual(new RDFResource("ex:GaussBoagaGeom"))));
+        geoOntology.DeclareAssertionAxiom(new OWLDataPropertyAssertion(RDFVocabulary.GEOSPARQL.AS_WKT.ToEntity<OWLDataProperty>(), new OWLNamedIndividual(new RDFResource("ex:GaussBoagaGeom")),
+            new OWLLiteral(new RDFTypedLiteral("SRID=3003;POINT(1700000 4800000)", RDFModelEnums.RDFDatatypes.GEOSPARQL_WKT))));
+        geoOntology.DeclareAssertionAxiom(new OWLClassAssertion(RDFVocabulary.GEOSPARQL.FEATURE.ToEntity<OWLClass>(), new OWLNamedIndividual(new RDFResource("ex:Mercator"))));
+        geoOntology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(RDFVocabulary.GEOSPARQL.DEFAULT_GEOMETRY.ToEntity<OWLObjectProperty>(), new OWLNamedIndividual(new RDFResource("ex:Mercator")), new OWLNamedIndividual(new RDFResource("ex:MercatorGeom"))));
+        geoOntology.DeclareAssertionAxiom(new OWLDataPropertyAssertion(RDFVocabulary.GEOSPARQL.AS_GML.ToEntity<OWLDataProperty>(), new OWLNamedIndividual(new RDFResource("ex:MercatorGeom")),
+            new OWLLiteral(new RDFTypedLiteral("""<gml:Point xmlns:gml="http://www.opengis.net/gml/3.2" srsName="EPSG:3857"><gml:pos>1261000 5370000</gml:pos></gml:Point>""", RDFModelEnums.RDFDatatypes.GEOSPARQL_GML))));
+
+        OWLException gaussBoagaException = await Assert.ThrowsExactlyAsync<OWLException>(async () => await GEOHelper.GetDistanceBetweenFeaturesAsync(geoOntology,
+            new OWLNamedIndividual(new RDFResource("ex:Cellar")), new OWLNamedIndividual(new RDFResource("ex:GaussBoaga"))));
+        Assert.Contains("ex:GaussBoagaGeom", gaussBoagaException.Message);
+        OWLException mercatorException = await Assert.ThrowsExactlyAsync<OWLException>(async () => await GEOHelper.GetDistanceBetweenFeaturesAsync(geoOntology,
+            new OWLNamedIndividual(new RDFResource("ex:Cellar")), new OWLNamedIndividual(new RDFResource("ex:Mercator"))));
+        Assert.Contains("ex:MercatorGeom", mercatorException.Message);
+    }
     #endregion
 }

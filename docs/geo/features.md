@@ -278,4 +278,4 @@ Console.WriteLine($"{Math.Round(toSienaShop.Value)} m");
 
 </div>
 
-The library works in WGS84 only and does not convert between systems. A literal given to a helper may name its system, with an `SRID=4326;` prefix in WKT or an `srsName` ending in `4326` or `CRS84` in GML, or leave it out; a literal that names another system, or that is not a geometry literal at all, throws an `OWLException`. The geometries of the ontology are not checked: their coordinates are taken as longitude and latitude in WGS84, whatever their literal says.
+The library works in WGS84 only and does not convert between systems. A geometry literal, whether given to a helper or held by the ontology, may name its system or leave it out: in WKT with an `SRID=4326;` prefix, in GML with an `srsName` ending in `4326` or `CRS84`. A literal that names another system throws an `OWLException`, as does a literal given to a helper that is not a geometry literal at all; for a geometry of the ontology the message names the geometry.

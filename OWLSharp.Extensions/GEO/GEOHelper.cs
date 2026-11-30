@@ -657,6 +657,10 @@ namespace OWLSharp.Extensions.GEO
             (Geometry, Geometry) defaultGeometry = await ontology.GetDefaultGeometryOfFeatureAsync(featureUri.GetIRI());
             if (defaultGeometry.Item1 != null && defaultGeometry.Item2 != null)
             {
+                //Create dynamic LAEA centered on the feature: an azimuthal projection keeps the true directions from its center
+                (MathTransform forward, _) = CreateDynamicLAEATransforms(defaultGeometry.Item1.Centroid.X, defaultGeometry.Item1.Centroid.Y);
+                Geometry lazDefaultGeometry = ApplyTransform(defaultGeometry.Item1, forward);
+
                 //Retrieve WKT/GML serialization of features
                 Dictionary<string, List<(Geometry, Geometry)>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
 
@@ -670,7 +674,8 @@ namespace OWLSharp.Extensions.GEO
 
                     foreach ((Geometry, Geometry) geometryOfFeature in featureWithGeometry.Value)
                     {
-                        if (geometryOfFeature.Item2.Coordinates.Any(c1 => defaultGeometry.Item2.Coordinates.Any(c2 => MatchCoordinates(c1, c2, geoDirection))))
+                        //Every other feature goes on the plane of the given one, so north stays the north of its meridian
+                        if (ApplyTransform(geometryOfFeature.Item1, forward).Coordinates.Any(c1 => lazDefaultGeometry.Coordinates.Any(c2 => MatchCoordinates(c1, c2, geoDirection))))
                             featuresDirection.Add(new RDFResource(featureWithGeometry.Key));
                     }
                 }
@@ -682,6 +687,10 @@ namespace OWLSharp.Extensions.GEO
             List<(Geometry, Geometry)> secondaryGeometries = await ontology.GetSecondaryGeometriesOfFeatureAsync(featureUri.GetIRI());
             if (secondaryGeometries.Count > 0)
             {
+                //Create dynamic LAEA centered on the first secondary geometry, as the derived geometries of the feature do
+                (MathTransform forward, _) = CreateDynamicLAEATransforms(secondaryGeometries[0].Item1.Centroid.X, secondaryGeometries[0].Item1.Centroid.Y);
+                List<Geometry> lazSecondaryGeometries = secondaryGeometries.Select(secondaryGeometry => ApplyTransform(secondaryGeometry.Item1, forward)).ToList();
+
                 //Retrieve WKT/GML serialization of features
                 Dictionary<string, List<(Geometry, Geometry)>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
 
@@ -695,7 +704,8 @@ namespace OWLSharp.Extensions.GEO
 
                     foreach ((Geometry, Geometry) geometryOfFeature in featureWithGeometry.Value)
                     {
-                        if (geometryOfFeature.Item2.Coordinates.Any(c1 => secondaryGeometries.Any(sg => sg.Item2.Coordinates.Any(c2 => MatchCoordinates(c1, c2, geoDirection)))))
+                        //Every other feature goes on the plane of the given one, so north stays the north of its meridian
+                        if (ApplyTransform(geometryOfFeature.Item1, forward).Coordinates.Any(c1 => lazSecondaryGeometries.Any(lazSecondaryGeometry => lazSecondaryGeometry.Coordinates.Any(c2 => MatchCoordinates(c1, c2, geoDirection)))))
                             featuresDirection.Add(new RDFResource(featureWithGeometry.Key));
                     }
                 }
@@ -723,7 +733,10 @@ namespace OWLSharp.Extensions.GEO
 
             //Transform feature into geometry
             Geometry wgs84Geometry = ParseAndValidateWGS84Geometry(featureTypedLiteral);
-            Geometry lazGeometry = RDFGeoConverter.GetLambertAzimuthalGeometryFromWGS84(wgs84Geometry);
+
+            //Create dynamic LAEA centered on the literal: an azimuthal projection keeps the true directions from its center
+            (MathTransform forward, _) = CreateDynamicLAEATransforms(wgs84Geometry.Centroid.X, wgs84Geometry.Centroid.Y);
+            Geometry lazGeometry = ApplyTransform(wgs84Geometry, forward);
 
             //Retrieve WKT/GML serialization of features
             Dictionary<string, List<(Geometry, Geometry)>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
@@ -734,7 +747,8 @@ namespace OWLSharp.Extensions.GEO
             {
                 foreach ((Geometry, Geometry) geometryOfFeature in featureWithGeometry.Value)
                 {
-                    if (geometryOfFeature.Item2.Coordinates.Any(c1 => lazGeometry.Coordinates.Any(c2 => MatchCoordinates(c1, c2, geoDirection))))
+                    //Every feature goes on the plane of the literal, so north stays the north of its meridian
+                    if (ApplyTransform(geometryOfFeature.Item1, forward).Coordinates.Any(c1 => lazGeometry.Coordinates.Any(c2 => MatchCoordinates(c1, c2, geoDirection))))
                         featuresDirection.Add(new RDFResource(featureWithGeometry.Key));
                 }
             }
@@ -1630,9 +1644,8 @@ namespace OWLSharp.Extensions.GEO
 
                 try
                 {
-                    RDFTypedLiteral literal = (RDFTypedLiteral)literalAsn.Literal.GetLiteral();
-                    Geometry wgs84Geometry = preferWKT ? WKTReader.Read(literal.Value) : GMLReader.Read(literal.Value);
-                    wgs84Geometry.SRID=4326;
+                    //A geometry of the ontology passes the same WGS84 check as a literal given to a helper: its coordinates are read as longitude and latitude
+                    Geometry wgs84Geometry = ParseAndValidateWGS84Geometry((RDFTypedLiteral)literalAsn.Literal.GetLiteral());
                     wgs84Geometry.UserData = geometryUri.ToString();
 
                     //Project geometry from WGS84 to Lambert Azimuthal
@@ -1640,6 +1653,11 @@ namespace OWLSharp.Extensions.GEO
                     lazGeometry.UserData = geometryUri.ToString();
 
                     results.Add((wgs84Geometry, lazGeometry));
+                }
+                catch (OWLException ex)
+                {
+                    //The check rejects only a literal that names another reference system, whose coordinates would be measured as degrees
+                    throw new OWLException($"Cannot analyze geometry '{geometryUri}' because its {(preferWKT ? "WKT" : "GML")} serialization declares a non-WGS84 reference system", ex);
                 }
                 catch (Exception ex)
                 {
