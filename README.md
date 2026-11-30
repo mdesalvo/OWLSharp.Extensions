@@ -2,6 +2,6 @@
 
 This is an extension of <a href="https://github.com/mdesalvo/OWLSharp">OWLSharp</a> suited for helping productivity with common <b>LinkedData ontologies</b>:
 <ul>
-  <li>Create and validate schemes describing, documenting and organizing vocabularies of concepts (<a href="https://www.w3.org/TR/skos-primer/">SKOS</a>)</li>
-  <li>Model and analyze features having a spatio-temporal dimension (<a href="http://www.opengis.net/ont/geosparql">GeoSPARQL</a>, <a href="https://www.w3.org/TR/owl-time/">OWL-TIME</a>)</li>
+  <li>Create and validate schemes describing, documenting and organizing vocabularies of concepts (<a href="https://mdesalvo.github.io/OWLSharp.Extensions/skos/">SKOS</a>)</li>
+  <li>Model and analyze features having a spatio-temporal dimension (<a href="https://mdesalvo.github.io/OWLSharp.Extensions/geo/">GeoSPARQL</a>, <a href="https://mdesalvo.github.io/OWLSharp.Extensions/time/">OWL-TIME</a>)</li>
 </ul>
