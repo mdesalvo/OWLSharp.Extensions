@@ -119,7 +119,7 @@ Each mapping relation has its pair of methods, `Get...MatchConcepts(concept)` an
 The office prints, for each category of *Guida ai Calici*, what *WineScope* calls it:
 
 ```csharp
-string Short(RDFResource iri) => iri.ToString().Replace(gc.ToString(), "gc:").Replace(ws.ToString(), "ws:");
+string Short(RDFResource iri) => iri.ToString().Replace(gc.ToString(), "gc:").Replace(ws.ToString(), "ws:").Replace(vrd.ToString(), "vrd:");
 
 foreach (OWLNamedIndividual category in vallerosa.GetConceptsInScheme(categories))
 {
@@ -136,15 +136,17 @@ Console.WriteLine(vallerosa.CheckHasNarrowMatchConcept(redWines, rossiToscani));
 <div class="result" markdown="1">
 
 ```
-gc:rossi: exactly ws:red
+gc:rossi: exactly ws:red, exactly vrd:style-red
 gc:rossi-toscani: under ws:red
-gc:bianchi: exactly ws:white
-gc:rosati: exactly ws:rose
+gc:bianchi: exactly ws:white, exactly vrd:style-white
+gc:rosati: exactly ws:rose, exactly vrd:style-rose
 gc:dolci: close to ws:dessert
 True
 ```
 
 </div>
+
+The styles of the cooperative show up too: the file maps the Reds, the Whites and the Rosés onto Rossi, Bianchi and Rosati; the method reads a mapping from either side.
 
 An exact match is also a close match (S42), yet `gc:rossi` is not listed as close to `ws:red`: each method reads the assertions of its own property only. The reasoner of OWLSharp, run after `InitializeSKOSAsync`, applies the sub-property and writes the `skos:closeMatch` down.
 

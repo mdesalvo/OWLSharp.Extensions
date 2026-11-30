@@ -7,7 +7,7 @@
 - group: Vocabularies
   pages:
     - { title: Vocabularies at a glance, url: /skos/, overview: true }
-    - { title: Concept schemes and concepts, url: /skos/concepts/, blurb: "Grapes and dishes as concepts, grouped in the schemes they belong to." }
+    - { title: Concept schemes and concepts, url: /skos/concepts/, blurb: "Grapes as concepts of the wine list: a heading is not a class." }
     - { title: Hierarchies and associations, url: /skos/hierarchies/, blurb: "Broader and narrower concepts, related ones: every dessert of the valley, every partner of Sangiovese." }
     - { title: Labels and notations, url: /skos/labels/, blurb: "Preferred, alternative and hidden labels, SKOS-XL labels and codes: Sangioveto, Morellino and Nielluccio are one grape." }
     - { title: Mappings and collections, url: /skos/mappings/, blurb: "Link the categories of 2 wine guides, gather the grapes of a blend." }
