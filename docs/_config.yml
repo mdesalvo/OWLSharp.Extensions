@@ -1,5 +1,5 @@
 title: OWLSharp.Extensions
-description: .NET helpers for the LinkedData ontologies of OWLSharp: SKOS concept schemes, OWL-TIME temporal features and GeoSPARQL spatial features
+description: ".NET helpers for the LinkedData ontologies of OWLSharp: SKOS concept schemes, OWL-TIME temporal features and GeoSPARQL spatial features"
 url: https://mdesalvo.github.io
 baseurl: /OWLSharp.Extensions
 markdown: kramdown
