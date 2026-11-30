@@ -97,6 +97,7 @@ foreach (OWLIssue issue in issues)
 
 ```
 AlternativeLabelAnalysis | SKOS concept 'ws:rose' should be adjusted to not clash on skos:altLabel and skos:prefLabel values
+PreferredLabelAnalysis | SKOS concept 'ws:white' should be adjusted to not have more than one occurrence of the same language tag (EN) in skos:prefLabel values
 NotationAnalysis | SKOS concepts 'ws:sparkling' and 'ws:sweet' should be adjusted to not clash on skos:Notation values
 NotationAnalysis | SKOS concepts 'ws:sweet' and 'ws:sparkling' should be adjusted to not clash on skos:Notation values
 BroaderConceptAnalysis | SKOS concepts 'ws:dessert' and 'ws:sweet' should be adjusted to not clash on hierarchical relations (skos:broader VS skos:narrower)
