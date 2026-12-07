@@ -29,7 +29,7 @@ public class TIMEPositionReferenceSystemTest
     {
         TIMEPositionReferenceSystem MillenniumTimeTRS = new TIMEPositionReferenceSystem(
             new RDFResource("ex:MillenniumTime"),
-            new TIMECoordinate(2000, 1, 1, 0, 0, 0),
+            new TIMECoordinate(2000, 1, 1, 0, 0, 0, new TIMECoordinateMetadata(TIMECalendarReferenceSystem.Gregorian, RDFVocabulary.TIME.UNIT_SECOND)),
             TIMEUnit.Day);
 
         Assert.IsNotNull(MillenniumTimeTRS);
@@ -45,11 +45,25 @@ public class TIMEPositionReferenceSystemTest
         Assert.AreEqual(TIMEEnums.TIMEUnitType.Day, MillenniumTimeTRS.Unit.UnitType);
         Assert.AreEqual(1, MillenniumTimeTRS.Unit.ScaleFactor);
         Assert.IsFalse(MillenniumTimeTRS.HasLargeScale);
+        Assert.IsTrue(MillenniumTimeTRS.Origin.Metadata.TRS.Equals(TIMECalendarReferenceSystem.Gregorian));
     }
 
     [TestMethod]
     public void ShouldThrowExceptionOnCreatimeCalendarTRSBecauseNullOrigin()
         => Assert.ThrowsExactly<OWLException>(() => _ = new TIMEPositionReferenceSystem(new RDFResource("ex:ModifiedUnixTime"), null, TIMEUnit.Second));
+
+    [TestMethod]
+    public void ShouldThrowExceptionOnCreatimePositionTRSBecauseOriginWithoutCalendar()
+        => Assert.ThrowsExactly<OWLException>(() => _ = new TIMEPositionReferenceSystem(new RDFResource("ex:ModifiedUnixTime"), new TIMECoordinate(1970, 1, 1, 0, 0, 0), TIMEUnit.Second));
+
+    [TestMethod]
+    public void ShouldThrowExceptionOnResolvingOriginCalendarBecauseNotInRegistry()
+    {
+        TIMEPositionReferenceSystem unregisteredTRS = new TIMEPositionReferenceSystem(new RDFResource("ex:UnregisteredScale"),
+            new TIMECoordinate(1970, 1, 1, 0, 0, 0, new TIMECoordinateMetadata(new RDFResource("ex:UnregisteredCalendar"), RDFVocabulary.TIME.UNIT_SECOND)), TIMEUnit.Second);
+
+        Assert.ThrowsExactly<OWLException>(() => _ = TIMEConverter.PositionToCoordinate(0, unregisteredTRS));
+    }
 
     [TestMethod]
     public void ShouldThrowExceptionOnCreatimeCalendarTRSBecauseNullUnit()
@@ -64,6 +78,29 @@ public class TIMEPositionReferenceSystemTest
         Assert.IsNull(TIMEPositionReferenceSystem.Geologic.CorrectionFromCalendar);
         Assert.IsNull(TIMEPositionReferenceSystem.JulianDate.CorrectionToCalendar);
         Assert.IsNull(TIMEPositionReferenceSystem.JulianDate.CorrectionFromCalendar);
+    }
+
+    [TestMethod]
+    public void ShouldHaveGregorianOriginCalendarForBuiltIns()
+    {
+        Assert.IsTrue(TIMEPositionReferenceSystem.Unix.Origin.Metadata.TRS.Equals(TIMECalendarReferenceSystem.Gregorian));
+        Assert.IsTrue(TIMEPositionReferenceSystem.Geologic.Origin.Metadata.TRS.Equals(TIMECalendarReferenceSystem.Gregorian));
+        Assert.IsTrue(TIMEPositionReferenceSystem.GPS.Origin.Metadata.TRS.Equals(TIMECalendarReferenceSystem.Gregorian));
+        Assert.IsTrue(TIMEPositionReferenceSystem.TAI.Origin.Metadata.TRS.Equals(TIMECalendarReferenceSystem.Gregorian));
+        Assert.IsTrue(TIMEPositionReferenceSystem.JulianDate.Origin.Metadata.TRS.Equals(TIMECalendarReferenceSystem.Gregorian));
+    }
+
+    [TestMethod]
+    public void ShouldReadOriginInItsOwnCalendar()
+    {
+        TIMEPositionReferenceSystem julianScaleTRS = new TIMEPositionReferenceSystem(new RDFResource("ex:JulianScale"), new TIMECoordinate(1500, 1, 1, 0, 0, 0, new TIMECoordinateMetadata(TIMECalendarReferenceSystem.Julian, RDFVocabulary.TIME.UNIT_SECOND)), TIMEUnit.Day);
+        Assert.IsTrue(julianScaleTRS.Origin.Metadata.TRS.Equals(TIMECalendarReferenceSystem.Julian));
+
+        //Its origin, Julian 1500-01-01, is Gregorian 1500-01-10
+        TIMECoordinate gregorianOrigin = TIMEConverter.PositionToCoordinate(0, julianScaleTRS, TIMECalendarReferenceSystem.Gregorian);
+        Assert.AreEqual(1500d, gregorianOrigin.Year);
+        Assert.AreEqual(1d, gregorianOrigin.Month);
+        Assert.AreEqual(10d, gregorianOrigin.Day);
     }
 
     [TestMethod]
@@ -97,8 +134,8 @@ public class TIMEPositionReferenceSystemTest
         double unixPos = TIMEConverter.CoordinateToPosition(utc2020, TIMEPositionReferenceSystem.Unix);
         double gpsPos = TIMEConverter.CoordinateToPosition(utc2020, TIMEPositionReferenceSystem.GPS);
 
-        //GPS runs ahead of UTC by 18 leap seconds (as of 2017-01-01),
-        //and GPS epoch is 315964800 Unix seconds after Unix epoch.
+        //GPS runs ahead of UTC by 18 leap seconds (as of 2017-01-01)
+        //while its epoch is 315964800 Unix seconds after Unix epoch.
         //So gpsPos should differ from (unixPos - 315964800) by the leap second offset.
         //The key assertion: GPS position for the same UTC date includes leap seconds
         double gpsFromUnixEpochDiff = unixPos - 315964800; //naive seconds from GPS epoch

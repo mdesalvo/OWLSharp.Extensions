@@ -24,7 +24,7 @@ namespace OWLSharp.Extensions.TIME
     /// TIMEConverter is a utility class that provides conversion and normalization operations for temporal entities
     /// within the OWL-TIME framework. It enables bidirectional transformations between positional time representations
     /// (numeric values in a TRS) and coordinate-based representations (decomposed calendar components),
-    /// handles temporal extent calculations from durations, and ensures coordinate normalization according to specific
+    /// handles temporal extent calculations from durations and ensures coordinate normalization according to specific
     /// calendar system metrics. The class acts as the computational engine for temporal arithmetic and coordinate
     /// manipulation across different temporal reference systems.
     /// </summary>
@@ -46,8 +46,8 @@ namespace OWLSharp.Extensions.TIME
                 calendarTRS = TIMECalendarReferenceSystem.Gregorian;
             #endregion
 
-            //Normalize origin of the given positional TRS according to the metrics of the given calendar TRS
-            TIMECoordinate coordinate = NormalizeCoordinate(positionTRS.Origin, calendarTRS);
+            //The origin is a date of its own calendar, which becomes the same instant in the given calendar through their epochs
+            TIMECoordinate coordinate = ConvertCoordinate(positionTRS.Origin, TIMEReferenceSystemRegistry.GetTRS(positionTRS.Origin.Metadata.TRS) as TIMECalendarReferenceSystem, calendarTRS);
 
             //Scale the given time position of the factor specified by the unit of the given position TRS
             double scaledTimePosition = timePosition * positionTRS.Unit.ScaleFactor;
@@ -72,7 +72,7 @@ namespace OWLSharp.Extensions.TIME
                     0;
 
                 //Set year component and reset the others (unuseful at large scale level)
-                coordinate.Year = Math.Truncate(positionTRS.Origin.Year.Value + timePositionYears);
+                coordinate.Year = Math.Truncate(coordinate.Year.Value + timePositionYears);
                 coordinate.Month = null;
                 coordinate.Day = null;
                 coordinate.Hour = null;
@@ -166,8 +166,10 @@ namespace OWLSharp.Extensions.TIME
             }
             #endregion
 
-            // Normalize both origin and input coordinate according to the metrics of the given calendar TRS
-            TIMECoordinate normalizedOrigin = NormalizeCoordinate(positionTRS.Origin, calendarTRS);
+            //The origin is a date of its own calendar, which becomes the same instant in the given calendar through their epochs
+            TIMECoordinate normalizedOrigin = ConvertCoordinate(positionTRS.Origin, TIMEReferenceSystemRegistry.GetTRS(positionTRS.Origin.Metadata.TRS) as TIMECalendarReferenceSystem, calendarTRS);
+
+            //Normalize the input coordinate according to the metrics of the given calendar TRS
             TIMECoordinate normalizedCoordinate = NormalizeCoordinate(timeCoordinate, calendarTRS);
 
             #region Large-Scale
@@ -223,6 +225,31 @@ namespace OWLSharp.Extensions.TIME
                 return positionInTargetUnit / positionTRS.Unit.ScaleFactor;
             }
             #endregion
+        }
+
+        /// <summary>
+        /// Converts a numeric time position from a positional TRS to another, aligning their origins on the Julian Date
+        /// </summary>
+        /// <exception cref="OWLException"></exception>
+        public static double ConvertPosition(double timePosition, TIMEPositionReferenceSystem sourcePositionTRS, TIMEPositionReferenceSystem targetPositionTRS)
+        {
+            #region Guards
+            if (sourcePositionTRS == null)
+                throw new OWLException($"Cannot convert position because given '{nameof(sourcePositionTRS)}' parameter is null");
+            if (targetPositionTRS == null)
+                throw new OWLException($"Cannot convert position because given '{nameof(targetPositionTRS)}' parameter is null");
+            #endregion
+
+            //Short-circuit: the same scale gives the same position
+            if (sourcePositionTRS.Equals(targetPositionTRS))
+                return timePosition;
+
+            //Read the position as a date of the calendar of its own origin
+            TIMECalendarReferenceSystem sourceOriginCalendarTRS = TIMEReferenceSystemRegistry.GetTRS(sourcePositionTRS.Origin.Metadata.TRS) as TIMECalendarReferenceSystem;
+            TIMECoordinate timeCoordinate = PositionToCoordinate(timePosition, sourcePositionTRS, sourceOriginCalendarTRS);
+
+            //Measure that date from the origin of the target scale, which comes into the same calendar through their epochs
+            return CoordinateToPosition(timeCoordinate, targetPositionTRS, sourceOriginCalendarTRS);
         }
 
         /// <summary>
@@ -490,7 +517,7 @@ namespace OWLSharp.Extensions.TIME
 
         /// <summary>
         /// Calculates the temporal extent (duration) between two temporal coordinates by normalizing both,
-        /// converting them to seconds, computing the difference, and returning the result as a structured extent
+        /// converting them to seconds, computing the difference and returning the result as a structured extent
         /// according to calendar TRS metrics
         /// </summary>
         /// <exception cref="OWLException"></exception>

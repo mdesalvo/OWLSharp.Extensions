@@ -39,28 +39,28 @@ namespace OWLSharp.Extensions.TIME
         /// <summary>
         /// Represents the Unix epoch (January 1, 1970, 00:00:00 UTC), the standard reference point for Unix timestamp systems
         /// </summary>
-        public static readonly TIMECoordinate Unix = new TIMECoordinate(1970, 1, 1, 0, 0, 0);
+        public static readonly TIMECoordinate Unix = new TIMECoordinate(1970, 1, 1, 0, 0, 0, new TIMECoordinateMetadata(TIMECalendarReferenceSystem.Gregorian, RDFVocabulary.TIME.UNIT_SECOND));
 
         /// <summary>
         /// Represents the geologic time epoch (January 1, 1950, 00:00:00 UTC), commonly used as the reference point for
         /// radiocarbon dating and geological measurements
         /// </summary>
-        public static readonly TIMECoordinate Geologic = new TIMECoordinate(1950, 1, 1, 0, 0, 0);
+        public static readonly TIMECoordinate Geologic = new TIMECoordinate(1950, 1, 1, 0, 0, 0, new TIMECoordinateMetadata(TIMECalendarReferenceSystem.Gregorian, RDFVocabulary.TIME.UNIT_SECOND));
 
         /// <summary>
         /// Represents the GPS epoch (January 6, 1980, 00:00:00 UTC), the reference point for GPS time
         /// </summary>
-        public static readonly TIMECoordinate GPS = new TIMECoordinate(1980, 1, 6, 0, 0, 0);
+        public static readonly TIMECoordinate GPS = new TIMECoordinate(1980, 1, 6, 0, 0, 0, new TIMECoordinateMetadata(TIMECalendarReferenceSystem.Gregorian, RDFVocabulary.TIME.UNIT_SECOND));
 
         /// <summary>
         /// Represents the TAI epoch (January 1, 1972, 00:00:00 UTC), the reference point for International Atomic Time
         /// </summary>
-        public static readonly TIMECoordinate TAI = new TIMECoordinate(1972, 1, 1, 0, 0, 0);
+        public static readonly TIMECoordinate TAI = new TIMECoordinate(1972, 1, 1, 0, 0, 0, new TIMECoordinateMetadata(TIMECalendarReferenceSystem.Gregorian, RDFVocabulary.TIME.UNIT_SECOND));
 
         /// <summary>
         /// Represents the Julian Date epoch (noon of November 24, 4714 BC in the proleptic Gregorian calendar), the day 0 of astronomers
         /// </summary>
-        public static readonly TIMECoordinate JulianDate = new TIMECoordinate(-4713, 11, 24, 12, 0, 0);
+        public static readonly TIMECoordinate JulianDate = new TIMECoordinate(-4713, 11, 24, 12, 0, 0, new TIMECoordinateMetadata(TIMECalendarReferenceSystem.Gregorian, RDFVocabulary.TIME.UNIT_SECOND));
         #endregion
 
         #region Properties
@@ -157,18 +157,16 @@ namespace OWLSharp.Extensions.TIME
 
         #region Interfaces
         /// <summary>
-        /// Compares this temporal coordinate to the given one.
-        /// When both coordinates have different non-null TRS metadata, attempts cross-TRS comparison
-        /// by projecting both onto the universal timeline via their registered TRS.
+        /// Compares this temporal coordinate to the given one, placing coordinates of different calendars on the Julian Date
         /// </summary>
-        /// <exception cref="OWLException">Thrown when both coordinates have different non-null TRS that cannot be resolved from the registry</exception>
+        /// <exception cref="OWLException">Thrown when both coordinates have different non-null TRS that cannot be resolved from the registry or declare no epoch</exception>
         public int CompareTo(TIMECoordinate other)
         {
             if (other == null)
                 return 1;
 
             //Cross-TRS comparison: when both coordinates have different non-null TRS,
-            //resolve calendar TRS from registry and compare via absolute seconds
+            //resolve calendar TRS from registry and compare their instants on the Julian Date
             if (Metadata?.TRS != null && other.Metadata?.TRS != null
                 && !Metadata.TRS.Equals(other.Metadata.TRS))
             {
@@ -177,11 +175,15 @@ namespace OWLSharp.Extensions.TIME
 
                 if (thisCalendarTRS == null || otherCalendarTRS == null)
                     throw new OWLException("Cannot compare temporal coordinates because their temporal reference systems cannot be resolved from the registry");
+                //Calendars agree on days, not on their year 0: without epochs nothing says which of 2 dates comes first
+                if (!thisCalendarTRS.Metrics.EpochJulianDate.HasValue || !otherCalendarTRS.Metrics.EpochJulianDate.HasValue)
+                    throw new OWLException("Cannot compare temporal coordinates because their temporal reference systems declare no epoch");
 
-                double thisSeconds = TIMEConverter.CoordinateToAbsoluteSeconds(
-                    TIMEConverter.NormalizeCoordinate(this, thisCalendarTRS), thisCalendarTRS);
-                double otherSeconds = TIMEConverter.CoordinateToAbsoluteSeconds(
-                    TIMEConverter.NormalizeCoordinate(other, otherCalendarTRS), otherCalendarTRS);
+                //Count each coordinate from the Julian Date origin: its epoch in seconds plus the seconds elapsed in its calendar
+                double thisSeconds = thisCalendarTRS.Metrics.EpochJulianDate.Value * thisCalendarTRS.Metrics.SecondsPerDay
+                                      + TIMEConverter.CoordinateToAbsoluteSeconds(TIMEConverter.NormalizeCoordinate(this, thisCalendarTRS), thisCalendarTRS);
+                double otherSeconds = otherCalendarTRS.Metrics.EpochJulianDate.Value * otherCalendarTRS.Metrics.SecondsPerDay
+                                      + TIMEConverter.CoordinateToAbsoluteSeconds(TIMEConverter.NormalizeCoordinate(other, otherCalendarTRS), otherCalendarTRS);
                 return thisSeconds.CompareTo(otherSeconds);
             }
 

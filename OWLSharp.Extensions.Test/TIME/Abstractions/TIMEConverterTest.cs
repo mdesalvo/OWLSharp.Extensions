@@ -105,7 +105,7 @@ public class TIMEConverterTest
     {
         TIMEPositionReferenceSystem unixModifiedTRS = new TIMEPositionReferenceSystem(
             new RDFResource("ex:CustomTRS"),
-            new TIMECoordinate(originYear, originMonth, originDay, originHour, originMinute, originSecond),
+            new TIMECoordinate(originYear, originMonth, originDay, originHour, originMinute, originSecond, new TIMECoordinateMetadata(TIMECalendarReferenceSystem.Gregorian, RDFVocabulary.TIME.UNIT_SECOND)),
             new TIMEUnit(new RDFResource("ex:CustomUnit"), unitType, unitScale));
         TIMECoordinate tc = TIMEConverter.PositionToCoordinate(timePosition, unixModifiedTRS, TIMECalendarReferenceSystem.Gregorian);
 
@@ -131,19 +131,19 @@ public class TIMEConverterTest
     public void ShouldGetCalendarFromUnixTRSToCustomCalendarTRS(double timePosition, TIMEUnitType unitType, double unitScale, int expectedYear, int expectedMonth,
         int expectedDay, int expectedHour, int expectedMinute, int expectedSecond)
     {
+        //The origin of the scale is written in the 360-day calendar itself
+        TIMECalendarReferenceSystem calendar360TRS = new TIMECalendarReferenceSystem(
+            new RDFResource("https://en.wikipedia.org/wiki/360-day_calendar"),
+            new TIMECalendarReferenceSystemMetrics(60, 60, 24, 7, [30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30])
+                .SetLeapYearRule(year => year >= 1985 && year % 2 == 0
+                    ? [31, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30]
+                    : [30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30]));
+        TIMEReferenceSystemRegistry.AddTRS(calendar360TRS);
         TIMEPositionReferenceSystem unixModifiedTRS = new TIMEPositionReferenceSystem(
             new RDFResource("ex:CustomPositionTRS"),
-            TIMEPositionReferenceSystem.Unix.Origin,
+            new TIMECoordinate(1970, 1, 1, 0, 0, 0, new TIMECoordinateMetadata(calendar360TRS, RDFVocabulary.TIME.UNIT_SECOND)),
             new TIMEUnit(new RDFResource("ex:CustomUnit"), unitType, unitScale));
-        TIMECoordinate tc = TIMEConverter.PositionToCoordinate(
-            timePosition,
-            unixModifiedTRS,
-            new TIMECalendarReferenceSystem(
-                new RDFResource("https://en.wikipedia.org/wiki/360-day_calendar"),
-                new TIMECalendarReferenceSystemMetrics(60, 60, 24, 7, [30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30])
-                    .SetLeapYearRule(year => year >= 1985 && year % 2 == 0
-                        ? [31, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30]
-                        : [30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30])));
+        TIMECoordinate tc = TIMEConverter.PositionToCoordinate(timePosition, unixModifiedTRS, calendar360TRS);
 
         Assert.IsNotNull(tc);
         Assert.AreEqual(expectedYear, tc.Year);
@@ -187,7 +187,7 @@ public class TIMEConverterTest
     {
         TIMEPositionReferenceSystem geologicModifiedTRS = new TIMEPositionReferenceSystem(
             new RDFResource("ex:CustomLargeScaleTRS"),
-            new TIMECoordinate(originYear, originMonth, originDay, originHour, originMinute, originSecond),
+            new TIMECoordinate(originYear, originMonth, originDay, originHour, originMinute, originSecond, new TIMECoordinateMetadata(TIMECalendarReferenceSystem.Gregorian, RDFVocabulary.TIME.UNIT_SECOND)),
             new TIMEUnit(new RDFResource("ex:CustomUnit"), unitType, unitScale), true);
         TIMECoordinate tc = TIMEConverter.PositionToCoordinate(timePosition, geologicModifiedTRS, TIMECalendarReferenceSystem.Gregorian);
 
@@ -954,6 +954,49 @@ public class TIMEConverterTest
         Assert.AreEqual(23d, result.Hour);
         Assert.AreEqual(59d, result.Minute);
         Assert.AreEqual(59d, result.Second);
+    }
+
+    //ConvertPosition (Position-to-Position)
+
+    [TestMethod]
+    public void ShouldThrowExceptionOnConvertPositionBecauseNullSourceTRS()
+        => Assert.ThrowsExactly<OWLException>(() => _ = TIMEConverter.ConvertPosition(0, null, TIMEPositionReferenceSystem.Unix));
+
+    [TestMethod]
+    public void ShouldThrowExceptionOnConvertPositionBecauseNullTargetTRS()
+        => Assert.ThrowsExactly<OWLException>(() => _ = TIMEConverter.ConvertPosition(0, TIMEPositionReferenceSystem.Unix, null));
+
+    [TestMethod]
+    public void ShouldConvertPositionSameTRS()
+        => Assert.AreEqual(1739871000d, TIMEConverter.ConvertPosition(1739871000, TIMEPositionReferenceSystem.Unix, TIMEPositionReferenceSystem.Unix));
+
+    [TestMethod]
+    public void ShouldConvertPositionUnixToJulianDate()
+    {
+        //The Unix epoch, midnight of 1970-01-01, is JD 2440587.5
+        Assert.AreEqual(2440587.5d, TIMEConverter.ConvertPosition(0, TIMEPositionReferenceSystem.Unix, TIMEPositionReferenceSystem.JulianDate));
+        //J2000.0, noon of 2000-01-01, is 946728000 Unix seconds
+        Assert.AreEqual(946728000d, TIMEConverter.ConvertPosition(2451545, TIMEPositionReferenceSystem.JulianDate, TIMEPositionReferenceSystem.Unix));
+    }
+
+    [TestMethod]
+    public void ShouldConvertPositionGPSToUnix()
+    {
+        //The GPS epoch, midnight of 1980-01-06, is 315964800 Unix seconds: GPS and UTC were aligned then
+        Assert.AreEqual(315964800d, TIMEConverter.ConvertPosition(0, TIMEPositionReferenceSystem.GPS, TIMEPositionReferenceSystem.Unix));
+        Assert.AreEqual(0d, TIMEConverter.ConvertPosition(315964800, TIMEPositionReferenceSystem.Unix, TIMEPositionReferenceSystem.GPS));
+    }
+
+    [TestMethod]
+    public void ShouldConvertUnixPositionToJulianCalendarCoordinate()
+    {
+        //The Unix epoch, a Gregorian date, is 13 days earlier in the Julian calendar
+        TIMECoordinate julianEpoch = TIMEConverter.PositionToCoordinate(0, TIMEPositionReferenceSystem.Unix, TIMECalendarReferenceSystem.Julian);
+
+        Assert.AreEqual(1969d, julianEpoch.Year);
+        Assert.AreEqual(12d, julianEpoch.Month);
+        Assert.AreEqual(19d, julianEpoch.Day);
+        Assert.AreEqual(0d, TIMEConverter.CoordinateToPosition(julianEpoch, TIMEPositionReferenceSystem.Unix, TIMECalendarReferenceSystem.Julian));
     }
     #endregion
 }

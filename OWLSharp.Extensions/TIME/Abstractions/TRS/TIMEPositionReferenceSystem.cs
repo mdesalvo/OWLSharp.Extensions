@@ -21,8 +21,8 @@ namespace OWLSharp.Extensions.TIME
 {
     /// <summary>
     /// Represents a positional temporal reference system that measures time as numeric values relative to a defined origin (epoch).
-    /// It specifies a reference point in time, a measurement unit, and optionally a scale semantic
-    /// (large-scale for coarse granularity like geological time, or little-scale for fine granularity like Unix timestamps).
+    /// It specifies a reference point in time, a measurement unit and optionally a scale semantic
+    /// (large-scale for coarse granularity like geological time or little-scale for fine granularity like Unix timestamps).
     /// Time positions are expressed as scalar distances from the origin.
     /// An optional pair of correction functions enables non-linear mappings between positional seconds and calendar seconds
     /// (e.g., leap second tables for GPS, TAI).
@@ -48,7 +48,7 @@ namespace OWLSharp.Extensions.TIME
             new RDFResource("http://www.opengis.net/def/crs/OGC/0/ChronometricGeologicTime"),
             TIMECoordinate.Geologic,
             TIMEUnit.MillionYearsAgo,
-            true);
+            hasLargeScale: true);
 
         /// <summary>
         /// Built-in implementation of GPS time, measuring SI seconds elapsed since the GPS epoch (January 6, 1980, 00:00:00 UTC).
@@ -59,7 +59,6 @@ namespace OWLSharp.Extensions.TIME
             new RDFResource("http://www.opengis.net/def/trs/USNO/0/GPS"),
             TIMECoordinate.GPS,
             TIMEUnit.Second,
-            false,
             correctionToCalendar: LeapSecondCorrections.GPSToCalendar,
             correctionFromCalendar: LeapSecondCorrections.CalendarToGPS);
 
@@ -71,8 +70,8 @@ namespace OWLSharp.Extensions.TIME
         /// </summary>
         public static readonly TIMEPositionReferenceSystem TAI = new TIMEPositionReferenceSystem(
             new RDFResource("http://www.opengis.net/def/trs/BIPM/0/TAI"),
-            TIMECoordinate.TAI, TIMEUnit.Second,
-            false,
+            TIMECoordinate.TAI,
+            TIMEUnit.Second,
             correctionToCalendar: LeapSecondCorrections.TAIToCalendar,
             correctionFromCalendar: LeapSecondCorrections.CalendarToTAI);
 
@@ -122,18 +121,28 @@ namespace OWLSharp.Extensions.TIME
 
         #region Ctors
         /// <summary>
-        /// Builds a positional TRS with the given name, origin coordinate, temporal unit, scale behavior,
+        /// Builds a positional TRS with the given name, origin coordinate (declaring its calendar in the metadata), temporal unit, scale behavior
         /// and optional non-linear correction functions for systems that diverge from calendar time
         /// </summary>
         /// <exception cref="OWLException"></exception>
-        public TIMEPositionReferenceSystem(RDFResource trsUri, TIMECoordinate trsOrigin, TIMEUnit trsUnit,
+        public TIMEPositionReferenceSystem(
+            RDFResource trsUri,
+            TIMECoordinate trsOrigin,
+            TIMEUnit trsUnit,
             bool hasLargeScale=false,
             Func<double, double> correctionToCalendar=null,
             Func<double, double> correctionFromCalendar=null)
             : base(trsUri)
         {
-            Origin = trsOrigin ?? throw new OWLException($"Cannot create PositionReferenceSystem because given '{nameof(trsOrigin)}' parameter is null");
-            Unit = trsUnit ?? throw new OWLException($"Cannot create PositionReferenceSystem because given '{nameof(trsUnit)}' parameter is null");
+            #region Guards
+            if (trsOrigin?.Metadata?.TRS == null)
+                throw new OWLException($"Cannot create PositionReferenceSystem because given '{nameof(trsOrigin)}' parameter is null, or does not declares a calendar in its metadata");
+            if (trsUnit == null)
+                throw new OWLException($"Cannot create PositionReferenceSystem because given '{nameof(trsUnit)}' parameter is null");
+            #endregion
+
+            Origin = trsOrigin;
+            Unit = trsUnit;
             HasLargeScale = hasLargeScale;
             CorrectionToCalendar = correctionToCalendar;
             CorrectionFromCalendar = correctionFromCalendar;

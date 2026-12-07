@@ -192,20 +192,49 @@ public class TIMECoordinateTest
         Assert.AreEqual(expectedComparison, leftCoordinate.CompareTo(rightCoordinate));
     }
 
-    //Fix #2 evolved: cross-TRS comparison via universal timeline
+    //Fix #2 evolved: cross-TRS comparison via the Julian Date
     [TestMethod]
     public void ShouldCompareCoordinatesWithDifferentRegisteredTRS()
     {
-        //Same numeric coordinates in Gregorian vs Julian: Gregorian 2024-01-01 is later on the universal
-        //timeline than Julian 2024-01-01 because Gregorian has fewer leap years (century exception)
+        //Julian 2024-01-01 is Gregorian 2024-01-14: in the 21st century the Julian calendar is 13 days behind
         TIMECoordinate leftCoordinate = new TIMECoordinate(2024, 1, 1, 0, 0, 0,
             new TIMECoordinateMetadata(TIMECalendarReferenceSystem.Gregorian, RDFVocabulary.TIME.UNIT_SECOND));
         TIMECoordinate rightCoordinate = new TIMECoordinate(2024, 1, 1, 0, 0, 0,
             new TIMECoordinateMetadata(TIMECalendarReferenceSystem.Julian, RDFVocabulary.TIME.UNIT_SECOND));
 
-        //Gregorian has fewer leap years than Julian, so same date in Gregorian is earlier
+        //The same fields name an earlier instant in the Gregorian calendar
         int result = leftCoordinate.CompareTo(rightCoordinate);
         Assert.AreEqual(-1, result);
+    }
+
+    [TestMethod]
+    [DataRow(2024d, 3d, 15d, 2024d, 3d, 2d)]   //13 days apart in the 21st century
+    [DataRow(1582d, 10d, 15d, 1582d, 10d, 5d)] //the first day of the Gregorian reform
+    [DataRow(0d, 1d, 1d, 0d, 1d, 3d)]          //the 2 epochs of year 0 are 2 days apart
+    public void ShouldCompareSameInstantOfDifferentRegisteredTRS(double gregorianYear, double gregorianMonth, double gregorianDay, double julianYear, double julianMonth, double julianDay)
+    {
+        TIMECoordinate gregorianCoordinate = new TIMECoordinate(gregorianYear, gregorianMonth, gregorianDay, 0, 0, 0,
+            new TIMECoordinateMetadata(TIMECalendarReferenceSystem.Gregorian, RDFVocabulary.TIME.UNIT_SECOND));
+        TIMECoordinate julianCoordinate = new TIMECoordinate(julianYear, julianMonth, julianDay, 0, 0, 0,
+            new TIMECoordinateMetadata(TIMECalendarReferenceSystem.Julian, RDFVocabulary.TIME.UNIT_SECOND));
+
+        Assert.AreEqual(0, gregorianCoordinate.CompareTo(julianCoordinate));
+        Assert.AreEqual(0, julianCoordinate.CompareTo(gregorianCoordinate));
+    }
+
+    [TestMethod]
+    public void ShouldThrowExceptionOnComparingCoordinatesWithTRSWithoutEpoch()
+    {
+        TIMECalendarReferenceSystem unanchoredTRS = new TIMECalendarReferenceSystem(
+            new RDFResource("ex:UnanchoredCalendar"),
+            new TIMECalendarReferenceSystemMetrics(60, 60, 24, 7, [30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30]));
+        TIMEReferenceSystemRegistry.AddTRS(unanchoredTRS);
+        TIMECoordinate leftCoordinate = new TIMECoordinate(2024, 1, 1, 0, 0, 0,
+            new TIMECoordinateMetadata(TIMECalendarReferenceSystem.Gregorian, RDFVocabulary.TIME.UNIT_SECOND));
+        TIMECoordinate rightCoordinate = new TIMECoordinate(2024, 1, 1, 0, 0, 0,
+            new TIMECoordinateMetadata(unanchoredTRS, RDFVocabulary.TIME.UNIT_SECOND));
+
+        Assert.ThrowsExactly<OWLException>(() => leftCoordinate.CompareTo(rightCoordinate));
     }
 
     [TestMethod]
