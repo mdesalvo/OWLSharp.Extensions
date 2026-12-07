@@ -40,6 +40,43 @@ public class TIMECalendarReferenceSystemTest
         Assert.AreEqual(24u, ModifiedGregorianTRS.Metrics.HoursInDay);
         Assert.AreEqual(12u, ModifiedGregorianTRS.Metrics.MonthsInYear);
         Assert.AreEqual(360u, ModifiedGregorianTRS.Metrics.DaysInYear);
+        Assert.IsNull(ModifiedGregorianTRS.Metrics.EpochJulianDate);
+    }
+
+    [TestMethod]
+    public void ShouldCreateCalendarTRSWithEpoch()
+    {
+        TIMECalendarReferenceSystem shiftedGregorianTRS = new TIMECalendarReferenceSystem(
+            new RDFResource("ex:ShiftedGregorian"),
+            new TIMECalendarReferenceSystemMetrics(60, 60, 24, 7, [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31])
+                .SetLeapYearRule(TIMECalendarReferenceSystem.Gregorian.Metrics.LeapYearRule)
+                .SetEpoch(1721060.5));
+
+        Assert.AreEqual(1721060.5d, shiftedGregorianTRS.Metrics.EpochJulianDate);
+
+        //One day later epoch: the same instant reads one day earlier in the shifted calendar
+        TIMECoordinate shifted = TIMEConverter.ConvertCoordinate(new TIMECoordinate(2000, 1, 2, 0, 0, 0), TIMECalendarReferenceSystem.Gregorian, shiftedGregorianTRS);
+        Assert.AreEqual(2000d, shifted.Year);
+        Assert.AreEqual(1d, shifted.Month);
+        Assert.AreEqual(1d, shifted.Day);
+    }
+
+    [TestMethod]
+    public void ShouldThrowExceptionOnConvertingCoordinateBecauseCalendarWithoutEpoch()
+    {
+        TIMECalendarReferenceSystem unanchoredTRS = new TIMECalendarReferenceSystem(
+            new RDFResource("ex:Unanchored"),
+            new TIMECalendarReferenceSystemMetrics(60, 60, 24, 7, [30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30]));
+
+        Assert.ThrowsExactly<OWLException>(() => _ = TIMEConverter.ConvertCoordinate(new TIMECoordinate(2000, 1, 1, 0, 0, 0), unanchoredTRS, TIMECalendarReferenceSystem.Gregorian));
+        Assert.ThrowsExactly<OWLException>(() => _ = TIMEConverter.ConvertCoordinate(new TIMECoordinate(2000, 1, 1, 0, 0, 0), TIMECalendarReferenceSystem.Gregorian, unanchoredTRS));
+    }
+
+    [TestMethod]
+    public void ShouldHaveEpochsOfBuiltInCalendars()
+    {
+        Assert.AreEqual(1721059.5d, TIMECalendarReferenceSystem.Gregorian.Metrics.EpochJulianDate);
+        Assert.AreEqual(1721057.5d, TIMECalendarReferenceSystem.Julian.Metrics.EpochJulianDate);
     }
 
     [TestMethod]

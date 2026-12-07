@@ -289,7 +289,8 @@ public class TIMEConverterTest
     [DataRow(1983, 28, 400, 0, 0, 0, 1986, 5, 10, 0, 0, 0)]
     [DataRow(1983, 2, 29, 0, 0, 0, 1983, 3, 1, 0, 0, 0)]
     [DataRow(1983, 1, 60, 0, 0, 0, 1983, 3, 1, 0, 0, 0)]
-    [DataRow(1580, 2, 29, 0, 0, 0, 1580, 3, 1, 0, 0, 0)]  //before 1582 no leap year applicable
+    [DataRow(1580, 2, 29, 0, 0, 0, 1580, 2, 29, 0, 0, 0)] //leap year before the reform of 1582 (proleptic)
+    [DataRow(1500, 2, 29, 0, 0, 0, 1500, 3, 1, 0, 0, 0)]  //century year not divisible by 400 (proleptic)
     [DataRow(1984, 2, 29, 0, 0, 0, 1984, 2, 29, 0, 0, 0)] //leap year
     [DataRow(1984, 1, 60, 0, 0, 0, 1984, 2, 29, 0, 0, 0)] //leap year
     [DataRow(1984, 2, 28, 23, 59, 60, 1984, 2, 29, 0, 0, 0)] //leap year
@@ -808,9 +809,9 @@ public class TIMEConverterTest
     }
 
     [TestMethod]
-    [DataRow(-2023, null, null, null, null, null, 2023, 4, 29, 11, 38, 10, 0, 0, 0, 1477015, 11, 38, 10)]
-    [DataRow(null, null, null, null, null, null, 2023, 4, 29, 11, 38, 10, 0, 0, 0, 738620, 11, 38, 10)]
-    [DataRow(2023, 4, 29, 11, 38, 10, null, null, null, null, null, null, 0, 0, 0, 738620, 11, 38, 10)] //swap
+    [DataRow(-2023, null, null, null, null, null, 2023, 4, 29, 11, 38, 10, 0, 0, 0, 1477889, 11, 38, 10)]
+    [DataRow(null, null, null, null, null, null, 2023, 4, 29, 11, 38, 10, 0, 0, 0, 739004, 11, 38, 10)]
+    [DataRow(2023, 4, 29, 11, 38, 10, null, null, null, null, null, null, 0, 0, 0, 739004, 11, 38, 10)] //swap
     [DataRow(2023, null, null, null, null, null, 2023, 4, 29, 11, 38, 10, 0, 0, 0, 118, 11, 38, 10)]
     [DataRow(2023, 4, 29, 11, 38, 10, 2023, 4, 29, 11, 38, 10, 0, 0, 0, 0, 0, 0, 0)]
     [DataRow(2023, 4, 29, 11, 38, 11, 2023, 4, 29, 11, 38, 10, 0, 0, 0, 0, 0, 0, 1)]
@@ -881,14 +882,50 @@ public class TIMEConverterTest
 
         Assert.IsNotNull(result);
         Assert.IsTrue(result.Metadata.TRS.Equals(TIMECalendarReferenceSystem.Julian));
-        //The Julian calendar has more leap years, so the same absolute time from year 0
-        //maps to a different (earlier) calendar date in Julian
-        Assert.IsNotNull(result.Year);
-        Assert.IsNotNull(result.Month);
-        Assert.IsNotNull(result.Day);
+        //In the 21st century the Julian calendar is 13 days behind the Gregorian one
+        Assert.AreEqual(2024d, result.Year);
+        Assert.AreEqual(3d, result.Month);
+        Assert.AreEqual(2d, result.Day);
         Assert.AreEqual(12d, result.Hour);
         Assert.AreEqual(0d, result.Minute);
         Assert.AreEqual(0d, result.Second);
+    }
+
+    [TestMethod]
+    [DataRow(1582, 10, 4, 1582, 10, 14)]   //the last day of the Julian calendar in Rome is the eve of the Gregorian reform
+    [DataRow(2024, 3, 15, 2024, 3, 28)]    //13 days apart in the 21st century
+    [DataRow(1500, 2, 29, 1500, 3, 10)]    //a Julian leap day that the Gregorian calendar does not have
+    [DataRow(0, 1, 3, 0, 1, 1)]            //the 2 epochs of year 0 are 2 days apart
+    public void ShouldConvertCoordinateJulianToGregorian(double julianYear, double julianMonth, double julianDay, double gregorianYear, double gregorianMonth, double gregorianDay)
+    {
+        TIMECoordinate gregorian = TIMEConverter.ConvertCoordinate(new TIMECoordinate(julianYear, julianMonth, julianDay, 0, 0, 0), TIMECalendarReferenceSystem.Julian, TIMECalendarReferenceSystem.Gregorian);
+
+        Assert.AreEqual(gregorianYear, gregorian.Year);
+        Assert.AreEqual(gregorianMonth, gregorian.Month);
+        Assert.AreEqual(gregorianDay, gregorian.Day);
+
+        TIMECoordinate julian = TIMEConverter.ConvertCoordinate(gregorian, TIMECalendarReferenceSystem.Gregorian, TIMECalendarReferenceSystem.Julian);
+
+        Assert.AreEqual(julianYear, julian.Year);
+        Assert.AreEqual(julianMonth, julian.Month);
+        Assert.AreEqual(julianDay, julian.Day);
+    }
+
+    [TestMethod]
+    public void ShouldConvertCoordinateBeforeTheYear0OfTheTargetCalendar()
+    {
+        //The year 0 of the Julian calendar begins 2 days before the one of the Gregorian calendar
+        TIMECoordinate gregorian = TIMEConverter.ConvertCoordinate(new TIMECoordinate(0, 1, 1, 0, 0, 0), TIMECalendarReferenceSystem.Julian, TIMECalendarReferenceSystem.Gregorian);
+
+        Assert.AreEqual(-1d, gregorian.Year);
+        Assert.AreEqual(12d, gregorian.Month);
+        Assert.AreEqual(30d, gregorian.Day);
+
+        TIMECoordinate julian = TIMEConverter.ConvertCoordinate(gregorian, TIMECalendarReferenceSystem.Gregorian, TIMECalendarReferenceSystem.Julian);
+
+        Assert.AreEqual(0d, julian.Year);
+        Assert.AreEqual(1d, julian.Month);
+        Assert.AreEqual(1d, julian.Day);
     }
 
     [TestMethod]

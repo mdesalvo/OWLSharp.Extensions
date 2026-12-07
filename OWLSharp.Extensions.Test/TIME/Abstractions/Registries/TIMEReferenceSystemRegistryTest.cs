@@ -71,6 +71,14 @@ public class TIMEReferenceSystemRegistryTest
     }
 
     [TestMethod]
+    public void ShouldGetGregorianTRSByTheIRIOfOWLTIME()
+    {
+        TIMEReferenceSystem gregorian = TIMEReferenceSystemRegistry.GetTRS(new RDFResource("http://www.opengis.net/def/uom/ISO-8601/0/Gregorian"));
+        Assert.IsNotNull(gregorian);
+        Assert.IsTrue(gregorian.Equals(TIMECalendarReferenceSystem.Gregorian));
+    }
+
+    [TestMethod]
     public void ShouldReturnNullForUnregisteredTRS()
     {
         TIMEReferenceSystem unknown = TIMEReferenceSystemRegistry.GetTRS(new RDFResource("ex:unknownTRS"));

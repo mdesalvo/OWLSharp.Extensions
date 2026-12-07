@@ -31,7 +31,7 @@ Individual: vrd:rosso-2021-vintage
     Facts: time:inDateTime vrd:rosso-2021-vintage-description
 Individual: vrd:rosso-2021-vintage-description
     Types: time:GeneralDateTimeDescription
-    Facts: time:unitType time:unitYear, time:hasTRS <https://en.wikipedia.org/wiki/Gregorian_calendar>, time:year "2021"^^xsd:decimal
+    Facts: time:unitType time:unitYear, time:hasTRS <http://www.opengis.net/def/uom/ISO-8601/0/Gregorian>, time:year "2021"^^xsd:decimal
 ```
 
 ```functional
@@ -40,7 +40,7 @@ ClassAssertion( time:Instant vrd:rosso-2021-vintage )
 ObjectPropertyAssertion( time:inDateTime vrd:rosso-2021-vintage vrd:rosso-2021-vintage-description )
 ClassAssertion( time:GeneralDateTimeDescription vrd:rosso-2021-vintage-description )
 ObjectPropertyAssertion( time:unitType vrd:rosso-2021-vintage-description time:unitYear )
-ObjectPropertyAssertion( time:hasTRS vrd:rosso-2021-vintage-description <https://en.wikipedia.org/wiki/Gregorian_calendar> )
+ObjectPropertyAssertion( time:hasTRS vrd:rosso-2021-vintage-description <http://www.opengis.net/def/uom/ISO-8601/0/Gregorian> )
 DataPropertyAssertion( time:year vrd:rosso-2021-vintage-description "2021"^^xsd:decimal )
 ```
 
@@ -71,7 +71,7 @@ DataPropertyAssertion( time:year vrd:rosso-2021-vintage-description "2021"^^xsd:
 <ObjectPropertyAssertion>
   <ObjectProperty IRI="http://www.w3.org/2006/time#hasTRS" />
   <NamedIndividual IRI="https://vallerosa.example/id/rosso-2021-vintage-description" />
-  <NamedIndividual IRI="https://en.wikipedia.org/wiki/Gregorian_calendar" />
+  <NamedIndividual IRI="http://www.opengis.net/def/uom/ISO-8601/0/Gregorian" />
 </ObjectPropertyAssertion>
 <DataPropertyAssertion>
   <DataProperty IRI="http://www.w3.org/2006/time#year" />
@@ -139,7 +139,7 @@ The bottling line of Poggio Alto stamps each pallet with the seconds elapsed sin
 | `TIMEPositionReferenceSystem.Unix` | 1970-01-01 | second |
 | `TIMEPositionReferenceSystem.GPS` | 1980-01-06 | second, without the leap seconds of UTC |
 | `TIMEPositionReferenceSystem.TAI` | 1972-01-01 | second of atomic time |
-| `TIMEPositionReferenceSystem.LORANC` | 1958-01-01 | second |
+| `TIMEPositionReferenceSystem.JulianDate` | noon of 24 November 4714 BC, Gregorian | day, the count of astronomers |
 | `TIMEPositionReferenceSystem.Geologic` | 1950-01-01 | million years, counted backwards |
 
 The last pallet of the Valley Rosé left the line at 1739871000:
@@ -154,7 +154,7 @@ Individual: vrd:rosato-2024-bottling
     Facts: time:inTimePosition vrd:rosato-2024-bottling-position
 Individual: vrd:rosato-2024-bottling-position
     Types: time:TimePosition
-    Facts: time:hasTRS <https://en.wikipedia.org/wiki/Unix_time>, time:numericPosition "1739871000"^^xsd:double
+    Facts: time:hasTRS <http://www.opengis.net/def/crs/OGC/0/UnixTime>, time:numericPosition "1739871000"^^xsd:double
 ```
 
 ```functional
@@ -162,7 +162,7 @@ ObjectPropertyAssertion( time:hasTime vrd:rosato-2024 vrd:rosato-2024-bottling )
 ClassAssertion( time:Instant vrd:rosato-2024-bottling )
 ObjectPropertyAssertion( time:inTimePosition vrd:rosato-2024-bottling vrd:rosato-2024-bottling-position )
 ClassAssertion( time:TimePosition vrd:rosato-2024-bottling-position )
-ObjectPropertyAssertion( time:hasTRS vrd:rosato-2024-bottling-position <https://en.wikipedia.org/wiki/Unix_time> )
+ObjectPropertyAssertion( time:hasTRS vrd:rosato-2024-bottling-position <http://www.opengis.net/def/crs/OGC/0/UnixTime> )
 DataPropertyAssertion( time:numericPosition vrd:rosato-2024-bottling-position "1739871000"^^xsd:double )
 ```
 
@@ -188,7 +188,7 @@ DataPropertyAssertion( time:numericPosition vrd:rosato-2024-bottling-position "1
 <ObjectPropertyAssertion>
   <ObjectProperty IRI="http://www.w3.org/2006/time#hasTRS" />
   <NamedIndividual IRI="https://vallerosa.example/id/rosato-2024-bottling-position" />
-  <NamedIndividual IRI="https://en.wikipedia.org/wiki/Unix_time" />
+  <NamedIndividual IRI="http://www.opengis.net/def/crs/OGC/0/UnixTime" />
 </ObjectPropertyAssertion>
 <DataPropertyAssertion>
   <DataProperty IRI="http://www.w3.org/2006/time#numericPosition" />

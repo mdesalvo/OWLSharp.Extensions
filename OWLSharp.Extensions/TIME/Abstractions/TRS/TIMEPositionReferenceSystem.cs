@@ -25,7 +25,7 @@ namespace OWLSharp.Extensions.TIME
     /// (large-scale for coarse granularity like geological time, or little-scale for fine granularity like Unix timestamps).
     /// Time positions are expressed as scalar distances from the origin.
     /// An optional pair of correction functions enables non-linear mappings between positional seconds and calendar seconds
-    /// (e.g., leap second tables for GPS, TAI, LORAN-C).
+    /// (e.g., leap second tables for GPS, TAI).
     /// </summary>
     public sealed class TIMEPositionReferenceSystem : TIMEReferenceSystem
     {
@@ -35,7 +35,7 @@ namespace OWLSharp.Extensions.TIME
         /// This is the standard time representation used in computing systems worldwide.
         /// </summary>
         public static readonly TIMEPositionReferenceSystem Unix = new TIMEPositionReferenceSystem(
-            new RDFResource("https://en.wikipedia.org/wiki/Unix_time"),
+            new RDFResource("http://www.opengis.net/def/crs/OGC/0/UnixTime"),
             TIMECoordinate.Unix,
             TIMEUnit.Second);
 
@@ -56,7 +56,7 @@ namespace OWLSharp.Extensions.TIME
         /// The correction functions account for this non-linear relationship.
         /// </summary>
         public static readonly TIMEPositionReferenceSystem GPS = new TIMEPositionReferenceSystem(
-            new RDFResource("https://en.wikipedia.org/wiki/Global_Positioning_System#Timekeeping"),
+            new RDFResource("http://www.opengis.net/def/trs/USNO/0/GPS"),
             TIMECoordinate.GPS,
             TIMEUnit.Second,
             false,
@@ -70,23 +70,19 @@ namespace OWLSharp.Extensions.TIME
         /// and diverges further with each leap second inserted into UTC.
         /// </summary>
         public static readonly TIMEPositionReferenceSystem TAI = new TIMEPositionReferenceSystem(
-            new RDFResource("https://en.wikipedia.org/wiki/International_Atomic_Time"),
+            new RDFResource("http://www.opengis.net/def/trs/BIPM/0/TAI"),
             TIMECoordinate.TAI, TIMEUnit.Second,
             false,
             correctionToCalendar: LeapSecondCorrections.TAIToCalendar,
             correctionFromCalendar: LeapSecondCorrections.CalendarToTAI);
 
         /// <summary>
-        /// Built-in implementation of LORAN-C time, measuring SI seconds elapsed since the LORAN-C epoch (January 1, 1958, 00:00:00 UTC).
-        /// LORAN-C time is a continuous atomic time scale that does not include leap seconds.
-        /// It was synchronized with UTC at its epoch and has since diverged by the accumulated leap second offset.
+        /// Built-in Julian Date, measuring days elapsed since noon of January 1, 4713 BC in the Julian calendar
         /// </summary>
-        public static readonly TIMEPositionReferenceSystem LORANC = new TIMEPositionReferenceSystem(
-            new RDFResource("https://en.wikipedia.org/wiki/LORAN#LORAN-C"),
-            TIMECoordinate.LORANC, TIMEUnit.Second,
-            false,
-            correctionToCalendar: LeapSecondCorrections.LORANCToCalendar,
-            correctionFromCalendar: LeapSecondCorrections.CalendarToLORANC);
+        public static readonly TIMEPositionReferenceSystem JulianDate = new TIMEPositionReferenceSystem(
+            new RDFResource("http://www.opengis.net/def/crs/OGC/0/JulianDate"),
+            TIMECoordinate.JulianDate,
+            TIMEUnit.Day);
         #endregion
 
         #region Properties
@@ -111,7 +107,7 @@ namespace OWLSharp.Extensions.TIME
 
         /// <summary>
         /// Optional function that corrects positional seconds (from epoch) to calendar-equivalent seconds.
-        /// Used by time systems that diverge from calendar time (e.g., GPS/TAI/LORAN-C which lack leap seconds).
+        /// Used by time systems that diverge from calendar time (e.g., GPS/TAI which lack leap seconds).
         /// When null, the identity mapping is assumed (positional seconds == calendar seconds).
         /// </summary>
         public Func<double, double> CorrectionToCalendar { get; }
@@ -146,7 +142,7 @@ namespace OWLSharp.Extensions.TIME
     }
 
     /// <summary>
-    /// Provides leap second correction functions for positional time systems (GPS, TAI, LORAN-C)
+    /// Provides leap second correction functions for positional time systems (GPS, TAI)
     /// that maintain continuous second counts without UTC leap second insertions.
     /// The leap second table covers all insertions from the inception of the leap second system (1972)
     /// through the most recent insertion (January 1, 2017).
@@ -230,13 +226,11 @@ namespace OWLSharp.Extensions.TIME
         #region Epoch References (absolute Gregorian seconds)
         private static readonly double GPSEpochAbsolute;
         private static readonly double TAIEpochAbsolute;
-        private static readonly double LORANCEpochAbsolute;
 
         static LeapSecondCorrections()
         {
             GPSEpochAbsolute = CoordinateToAbsolute(TIMECoordinate.GPS);
             TAIEpochAbsolute = CoordinateToAbsolute(TIMECoordinate.TAI);
-            LORANCEpochAbsolute = CoordinateToAbsolute(TIMECoordinate.LORANC);
         }
 
         private static double CoordinateToAbsolute(TIMECoordinate coord)
@@ -298,31 +292,6 @@ namespace OWLSharp.Extensions.TIME
             double absoluteSeconds = TAIEpochAbsolute + calendarSeconds;
             double leapSecondsSinceEpoch = GetLeapSecondsAtAbsolute(absoluteSeconds);
             return calendarSeconds + 10 + leapSecondsSinceEpoch;
-        }
-        #endregion
-
-        #region LORAN-C Corrections
-        /// <summary>
-        /// Corrects LORAN-C positional seconds to calendar-equivalent seconds.
-        /// LORAN-C epoch is 1958-01-01 and was synchronized with UTC at that moment.
-        /// LORAN-C runs continuously without leap seconds, so it diverges from UTC
-        /// by the accumulated leap seconds since 1972 (no leap seconds existed before 1972).
-        /// </summary>
-        internal static double LORANCToCalendar(double lorancSeconds)
-        {
-            double absoluteSeconds = LORANCEpochAbsolute + lorancSeconds;
-            double leapSeconds = GetLeapSecondsAtAbsolute(absoluteSeconds);
-            return lorancSeconds - leapSeconds;
-        }
-
-        /// <summary>
-        /// Corrects calendar-equivalent seconds to LORAN-C positional seconds (inverse of LORANCToCalendar).
-        /// </summary>
-        internal static double CalendarToLORANC(double calendarSeconds)
-        {
-            double absoluteSeconds = LORANCEpochAbsolute + calendarSeconds;
-            double leapSeconds = GetLeapSecondsAtAbsolute(absoluteSeconds);
-            return calendarSeconds + leapSeconds;
         }
         #endregion
     }

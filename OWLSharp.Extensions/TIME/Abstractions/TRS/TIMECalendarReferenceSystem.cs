@@ -30,37 +30,30 @@ namespace OWLSharp.Extensions.TIME
     {
         #region Built-Ins
         /// <summary>
-        /// Built-in implementation of the Gregorian calendar TRS with standard temporal metrics
-        /// (60 seconds per minute, 60 minutes per hour, 24 hours per day) and month lengths following
-        /// the common calendar structure. Includes the leap year rule that adds an extra day to February
-        /// (29 days instead of 28) for years divisible by 4, except century years unless divisible by 400,
-        /// applicable from 1582 onwards when the Gregorian calendar was officially introduced by Pope Gregory XIII.
+        /// Gregorian calendar TRS (ISO 8601)
         /// </summary>
         public static readonly TIMECalendarReferenceSystem Gregorian = new TIMECalendarReferenceSystem(
-            new RDFResource("https://en.wikipedia.org/wiki/Gregorian_calendar"),
+            new RDFResource("http://www.opengis.net/def/uom/ISO-8601/0/Gregorian"),
             new TIMECalendarReferenceSystemMetrics(60, 60, 24, 7, new uint[] { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 })
                 .SetLeapYearRule(year => {
-                    return year >= 1582 && ((year % 4 == 0 && year % 100 != 0) || year % 400 == 0)
+                    return (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
                         ? new uint[] { 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }
-                        : new uint[] { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
-                }));
+                        : new uint[] { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }; })
+                //Its year 0 begins at the midnight of Julian Date 1721059.5, 2 days after the year 0 of the Julian calendar
+                .SetEpoch(1721059.5));
 
         /// <summary>
-        /// Built-in implementation of the Julian calendar TRS with the same temporal metrics as the Gregorian calendar
-        /// (60 seconds per minute, 60 minutes per hour, 24 hours per day) and identical month structure.
-        /// The key difference is the simpler leap year rule: every year divisible by 4 is a leap year,
-        /// without the century exceptions present in the Gregorian calendar.
-        /// This system was introduced by Julius Caesar in 45 BCE and remained the predominant calendar
-        /// in the Western world until the Gregorian reform of 1582.
+        /// Julian calendar TRS
         /// </summary>
         public static readonly TIMECalendarReferenceSystem Julian = new TIMECalendarReferenceSystem(
-            new RDFResource("https://en.wikipedia.org/wiki/Julian_calendar"),
+            new RDFResource("http://dbpedia.org/resource/Julian_calendar"),
             new TIMECalendarReferenceSystemMetrics(60, 60, 24, 7, new uint[] { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 })
                 .SetLeapYearRule(year => {
                     return year % 4 == 0
                         ? new uint[] { 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }
-                        : new uint[] { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
-                }));
+                        : new uint[] { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }; })
+                //Its year 0 begins at the midnight of Julian Date 1721057.5, 2 days before the year 0 of the Gregorian calendar
+                .SetEpoch(1721057.5));
         #endregion
 
         #region Properties
@@ -148,6 +141,11 @@ namespace OWLSharp.Extensions.TIME
         /// enabling variable-length years (e.g., leap years with 29 days in February instead of 28)
         /// </summary>
         public Func<double,uint[]> LeapYearRule { get; internal set; }
+
+        /// <summary>
+        /// The Julian Date at which the year 0 of the calendar begins, the anchor through which coordinates move between calendars
+        /// </summary>
+        public double? EpochJulianDate { get; internal set; }
         #endregion
 
         #region Ctors
@@ -194,6 +192,16 @@ namespace OWLSharp.Extensions.TIME
         public TIMECalendarReferenceSystemMetrics SetLeapYearRule(Func<double,uint[]> leapYearRule)
         {
             LeapYearRule = leapYearRule;
+            return this;
+        }
+
+        /// <summary>
+        /// Sets the Julian Date at which the year 0 of the calendar begins, so that its dates convert to and from other calendars
+        /// </summary>
+        public TIMECalendarReferenceSystemMetrics SetEpoch(double epochJulianDate)
+        {
+            //The epoch places the calendar on the day count that every calendar shares
+            EpochJulianDate = epochJulianDate;
             return this;
         }
         #endregion

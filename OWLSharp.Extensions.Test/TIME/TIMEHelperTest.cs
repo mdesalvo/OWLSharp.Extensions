@@ -292,7 +292,7 @@ public class TIMEHelperTest : TIMETestOntology
         Assert.IsTrue(timeOntology.CheckHasEntity(new OWLNamedIndividual(new RDFResource("ex:feat"))));
         Assert.IsTrue(timeOntology.CheckHasEntity(new OWLNamedIndividual(new RDFResource("ex:timeInst"))));
         Assert.IsTrue(timeOntology.CheckHasEntity(new OWLNamedIndividual(new RDFResource("ex:timeInstPos"))));
-        Assert.IsTrue(timeOntology.CheckHasEntity(new OWLNamedIndividual(new RDFResource("https://en.wikipedia.org/wiki/Unix_time"))));
+        Assert.IsTrue(timeOntology.CheckHasEntity(new OWLNamedIndividual(new RDFResource("http://www.opengis.net/def/crs/OGC/0/UnixTime"))));
         Assert.IsTrue(timeOntology.CheckHasAssertionAxiom(new OWLObjectPropertyAssertion(
             new OWLObjectProperty(RDFVocabulary.TIME.HAS_TIME),
             new OWLNamedIndividual(new RDFResource("ex:feat")),
@@ -313,7 +313,7 @@ public class TIMEHelperTest : TIMETestOntology
             new OWLLiteral(new RDFTypedLiteral("1679477734", RDFModelEnums.RDFDatatypes.XSD_DOUBLE)))));
         Assert.IsTrue(timeOntology.CheckHasAssertionAxiom(new OWLClassAssertion(
             new OWLClass(RDFVocabulary.TIME.TRS),
-            new OWLNamedIndividual(new RDFResource("https://en.wikipedia.org/wiki/Unix_time")))));
+            new OWLNamedIndividual(new RDFResource("http://www.opengis.net/def/crs/OGC/0/UnixTime")))));
     }
 
     [TestMethod]
@@ -341,7 +341,7 @@ public class TIMEHelperTest : TIMETestOntology
         Assert.IsTrue(timeOntology.CheckHasEntity(new OWLNamedIndividual(new RDFResource("ex:timeInstPos"))));
         Assert.IsTrue(timeOntology.CheckHasEntity(new OWLNamedIndividual(new RDFResource("ex:timeInstPosUnc"))));
         Assert.IsTrue(timeOntology.CheckHasEntity(new OWLNamedIndividual(TIMEUnit.Second)));
-        Assert.IsTrue(timeOntology.CheckHasEntity(new OWLNamedIndividual(new RDFResource("https://en.wikipedia.org/wiki/Unix_time"))));
+        Assert.IsTrue(timeOntology.CheckHasEntity(new OWLNamedIndividual(new RDFResource("http://www.opengis.net/def/crs/OGC/0/UnixTime"))));
         Assert.IsTrue(timeOntology.CheckHasAssertionAxiom(new OWLObjectPropertyAssertion(
             new OWLObjectProperty(RDFVocabulary.TIME.HAS_TIME),
             new OWLNamedIndividual(new RDFResource("ex:feat")),
@@ -362,7 +362,7 @@ public class TIMEHelperTest : TIMETestOntology
             new OWLLiteral(new RDFTypedLiteral("1679477734", RDFModelEnums.RDFDatatypes.XSD_DOUBLE)))));
         Assert.IsTrue(timeOntology.CheckHasAssertionAxiom(new OWLClassAssertion(
             new OWLClass(RDFVocabulary.TIME.TRS),
-            new OWLNamedIndividual(new RDFResource("https://en.wikipedia.org/wiki/Unix_time")))));
+            new OWLNamedIndividual(new RDFResource("http://www.opengis.net/def/crs/OGC/0/UnixTime")))));
         Assert.IsTrue(timeOntology.CheckHasAssertionAxiom(new OWLClassAssertion(
             new OWLClass(RDFVocabulary.TIME.TEMPORAL_UNIT),
             new OWLNamedIndividual(TIMEUnit.Second))));

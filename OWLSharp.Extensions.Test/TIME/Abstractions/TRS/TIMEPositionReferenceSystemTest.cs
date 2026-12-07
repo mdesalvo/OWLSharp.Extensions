@@ -62,6 +62,8 @@ public class TIMEPositionReferenceSystemTest
         Assert.IsNull(TIMEPositionReferenceSystem.Unix.CorrectionFromCalendar);
         Assert.IsNull(TIMEPositionReferenceSystem.Geologic.CorrectionToCalendar);
         Assert.IsNull(TIMEPositionReferenceSystem.Geologic.CorrectionFromCalendar);
+        Assert.IsNull(TIMEPositionReferenceSystem.JulianDate.CorrectionToCalendar);
+        Assert.IsNull(TIMEPositionReferenceSystem.JulianDate.CorrectionFromCalendar);
     }
 
     [TestMethod]
@@ -71,8 +73,6 @@ public class TIMEPositionReferenceSystemTest
         Assert.IsNotNull(TIMEPositionReferenceSystem.GPS.CorrectionFromCalendar);
         Assert.IsNotNull(TIMEPositionReferenceSystem.TAI.CorrectionToCalendar);
         Assert.IsNotNull(TIMEPositionReferenceSystem.TAI.CorrectionFromCalendar);
-        Assert.IsNotNull(TIMEPositionReferenceSystem.LORANC.CorrectionToCalendar);
-        Assert.IsNotNull(TIMEPositionReferenceSystem.LORANC.CorrectionFromCalendar);
     }
 
     //GPS: position → coordinate → position roundtrip
@@ -135,19 +135,53 @@ public class TIMEPositionReferenceSystemTest
         Assert.AreEqual(1d, fromTai.Day);
     }
 
-    //LORAN-C: position → coordinate roundtrip
+    //Julian Date: the J2000.0 epoch is JD 2451545.0, noon of 2000-01-01
     [TestMethod]
-    public void ShouldRoundtripLORANCPositionToCoordinate()
+    public void ShouldConvertJulianDatePositionToCoordinate()
     {
-        //2 billion LORAN-C seconds (~2021)
-        double lorancPosition = 2_000_000_000;
-        TIMECoordinate coord = TIMEConverter.PositionToCoordinate(lorancPosition, TIMEPositionReferenceSystem.LORANC);
-        double roundtrip = TIMEConverter.CoordinateToPosition(coord, TIMEPositionReferenceSystem.LORANC);
+        TIMECoordinate j2000 = TIMEConverter.PositionToCoordinate(2451545, TIMEPositionReferenceSystem.JulianDate);
 
-        Assert.AreEqual(lorancPosition, roundtrip, 1);
+        Assert.AreEqual(2000d, j2000.Year);
+        Assert.AreEqual(1d, j2000.Month);
+        Assert.AreEqual(1d, j2000.Day);
+        Assert.AreEqual(12d, j2000.Hour);
+        Assert.AreEqual(0d, j2000.Minute);
+        Assert.AreEqual(0d, j2000.Second);
     }
 
-    //All three non-linear systems: same UTC date produces different position values
+    //Julian Date: the first day of the Gregorian reform, 1582-10-15, begins at JD 2299160.5
+    [TestMethod]
+    public void ShouldConvertJulianDatePositionOfGregorianReformToCoordinate()
+    {
+        TIMECoordinate reform = TIMEConverter.PositionToCoordinate(2299160.5, TIMEPositionReferenceSystem.JulianDate);
+
+        Assert.AreEqual(1582d, reform.Year);
+        Assert.AreEqual(10d, reform.Month);
+        Assert.AreEqual(15d, reform.Day);
+        Assert.AreEqual(0d, reform.Hour);
+    }
+
+    //Julian Date: position 0 is its origin, noon of 4714 BC November 24 in the proleptic Gregorian calendar
+    [TestMethod]
+    public void ShouldConvertJulianDateZeroToItsOrigin()
+    {
+        TIMECoordinate origin = TIMEConverter.PositionToCoordinate(0, TIMEPositionReferenceSystem.JulianDate);
+
+        Assert.AreEqual(-4713d, origin.Year);
+        Assert.AreEqual(11d, origin.Month);
+        Assert.AreEqual(24d, origin.Day);
+        Assert.AreEqual(12d, origin.Hour);
+    }
+
+    //Julian Date: coordinate → position, across the years before year 0
+    [TestMethod]
+    public void ShouldConvertCoordinateToJulianDatePosition()
+    {
+        Assert.AreEqual(2451545d, TIMEConverter.CoordinateToPosition(new TIMECoordinate(2000, 1, 1, 12, 0, 0), TIMEPositionReferenceSystem.JulianDate));
+        Assert.AreEqual(2299160.5d, TIMEConverter.CoordinateToPosition(new TIMECoordinate(1582, 10, 15, 0, 0, 0), TIMEPositionReferenceSystem.JulianDate));
+    }
+
+    //Non-linear systems: same UTC date produces different position values
     [TestMethod]
     public void ShouldNonLinearSystemsProduceDifferentPositionsForSameDate()
     {
@@ -155,16 +189,9 @@ public class TIMEPositionReferenceSystemTest
 
         double gpsPos = TIMEConverter.CoordinateToPosition(utc2020, TIMEPositionReferenceSystem.GPS);
         double taiPos = TIMEConverter.CoordinateToPosition(utc2020, TIMEPositionReferenceSystem.TAI);
-        double lorancPos = TIMEConverter.CoordinateToPosition(utc2020, TIMEPositionReferenceSystem.LORANC);
 
-        //All three should be different (different epochs, different offsets)
+        //Both should be different (different epochs, different offsets)
         Assert.AreNotEqual(gpsPos, taiPos, 1);
-        Assert.AreNotEqual(gpsPos, lorancPos, 1);
-        Assert.AreNotEqual(taiPos, lorancPos, 1);
-
-        //LORAN-C has the earliest epoch (1958), so its position should be the largest
-        Assert.IsTrue(lorancPos > taiPos);
-        Assert.IsTrue(lorancPos > gpsPos);
 
         //TAI epoch (1972) is before GPS epoch (1980), so TAI position should be larger than GPS
         Assert.IsTrue(taiPos > gpsPos);
@@ -191,11 +218,11 @@ public class TIMEPositionReferenceSystemTest
 
     //Registry should contain the new TRS
     [TestMethod]
-    public void ShouldRegisterGPSTAILORANC()
+    public void ShouldRegisterGPSTAIJulianDate()
     {
         Assert.IsTrue(TIMEReferenceSystemRegistry.ContainsTRS(TIMEPositionReferenceSystem.GPS));
         Assert.IsTrue(TIMEReferenceSystemRegistry.ContainsTRS(TIMEPositionReferenceSystem.TAI));
-        Assert.IsTrue(TIMEReferenceSystemRegistry.ContainsTRS(TIMEPositionReferenceSystem.LORANC));
+        Assert.IsTrue(TIMEReferenceSystemRegistry.ContainsTRS(TIMEPositionReferenceSystem.JulianDate));
     }
     #endregion
 }

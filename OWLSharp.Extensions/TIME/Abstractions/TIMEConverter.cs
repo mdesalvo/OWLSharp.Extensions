@@ -52,7 +52,7 @@ namespace OWLSharp.Extensions.TIME
             //Scale the given time position of the factor specified by the unit of the given position TRS
             double scaledTimePosition = timePosition * positionTRS.Unit.ScaleFactor;
 
-            //Apply non-linear correction if present (e.g., leap seconds for GPS/TAI/LORAN-C)
+            //Apply non-linear correction if present (e.g., leap seconds for GPS/TAI)
             if (positionTRS.CorrectionToCalendar != null)
                 scaledTimePosition = positionTRS.CorrectionToCalendar(scaledTimePosition);
 
@@ -140,6 +140,14 @@ namespace OWLSharp.Extensions.TIME
                     totalSeconds += daysInYear * calendarTRS.Metrics.HoursInDay * calendarTRS.Metrics.MinutesInHour * calendarTRS.Metrics.SecondsInMinute;
                     currentYear++;
                 }
+
+                //A year before year 0 takes its days off the count, so that an origin in the remote past (e.g: the Julian Date) stays behind the coordinate
+                while (currentYear > targetYear)
+                {
+                    currentYear--;
+                    uint[] monthsInYear = calendarTRS.Metrics.LeapYearRule?.Invoke(currentYear) ?? calendarTRS.Metrics.Months;
+                    totalSeconds -= monthsInYear.Sum(m => m) * calendarTRS.Metrics.HoursInDay * calendarTRS.Metrics.MinutesInHour * calendarTRS.Metrics.SecondsInMinute;
+                }
     
                 // Add months (traverse each month in the target year)
                 uint[] monthsInTargetYear = calendarTRS.Metrics.LeapYearRule?.Invoke(targetYear) ?? calendarTRS.Metrics.Months;
@@ -197,7 +205,7 @@ namespace OWLSharp.Extensions.TIME
                 // Calculate the difference in seconds
                 double secondsDifference = coordinateSeconds - originSeconds;
 
-                //Apply inverse non-linear correction if present (e.g., leap seconds for GPS/TAI/LORAN-C)
+                //Apply inverse non-linear correction if present (e.g., leap seconds for GPS/TAI)
                 if (positionTRS.CorrectionFromCalendar != null)
                     secondsDifference = positionTRS.CorrectionFromCalendar(secondsDifference);
 
@@ -436,9 +444,7 @@ namespace OWLSharp.Extensions.TIME
         }
 
         /// <summary>
-        /// Converts a temporal coordinate from one calendar TRS to another by computing absolute seconds
-        /// in the source calendar and reconstructing the equivalent coordinate in the target calendar.
-        /// Short-circuits to normalization when source and target are the same TRS.
+        /// Converts a temporal coordinate from one calendar TRS to another, placing both calendars on the Julian Date through their epochs
         /// </summary>
         /// <exception cref="OWLException"></exception>
         public static TIMECoordinate ConvertCoordinate(TIMECoordinate timeCoordinate, TIMECalendarReferenceSystem sourceCalendarTRS, TIMECalendarReferenceSystem targetCalendarTRS)
@@ -456,16 +462,27 @@ namespace OWLSharp.Extensions.TIME
             if (sourceCalendarTRS.Equals(targetCalendarTRS))
                 return NormalizeCoordinate(timeCoordinate, sourceCalendarTRS);
 
+            //A calendar without epoch has no place on the Julian Date, so nothing says which of its dates matches a date of another calendar
+            if (!sourceCalendarTRS.Metrics.EpochJulianDate.HasValue)
+                throw new OWLException($"Cannot convert coordinate because given '{nameof(sourceCalendarTRS)}' parameter declares no epoch");
+            if (!targetCalendarTRS.Metrics.EpochJulianDate.HasValue)
+                throw new OWLException($"Cannot convert coordinate because given '{nameof(targetCalendarTRS)}' parameter declares no epoch");
+
             //Normalize the coordinate in the source calendar TRS
             TIMECoordinate normalizedSource = NormalizeCoordinate(timeCoordinate, sourceCalendarTRS);
 
-            //Compute absolute seconds from year 0 in the source calendar
-            double absoluteSeconds = CoordinateToAbsoluteSeconds(normalizedSource, sourceCalendarTRS);
+            //Compute seconds from the beginning of year 0 in the source calendar
+            double sourceSeconds = CoordinateToAbsoluteSeconds(normalizedSource, sourceCalendarTRS);
 
-            //Reconstruct the coordinate in the target calendar by ticking forward from year 0
+            //Calendars agree on days, not on their year 0: the gap between the 2 epochs on the Julian Date moves the count to the year 0 of the target calendar
+            double targetSeconds = sourceSeconds + (sourceCalendarTRS.Metrics.EpochJulianDate.Value - targetCalendarTRS.Metrics.EpochJulianDate.Value) * targetCalendarTRS.Metrics.SecondsPerDay;
+
+            //Reconstruct the coordinate in the target calendar by ticking from the beginning of its year 0, backwards for an instant that precedes it
             TIMECoordinate targetCoordinate = new TIMECoordinate(0, 1, 1, 0, 0, 0);
-            if (absoluteSeconds > 0)
-                TickForward(absoluteSeconds, targetCoordinate, targetCalendarTRS);
+            if (targetSeconds > 0)
+                TickForward(targetSeconds, targetCoordinate, targetCalendarTRS);
+            else if (targetSeconds < 0)
+                TickBackward(targetSeconds, targetCoordinate, targetCalendarTRS);
 
             targetCoordinate.Metadata = new TIMECoordinateMetadata(targetCalendarTRS, RDFVocabulary.TIME.UNIT_SECOND);
             return targetCoordinate;
@@ -513,9 +530,7 @@ namespace OWLSharp.Extensions.TIME
 
         #region Utilities
         /// <summary>
-        /// Converts a normalized temporal coordinate into absolute seconds from year 0,
-        /// correctly handling leap years by iterating year-by-year and month-by-month.
-        /// Only suitable for non-negative years (used by ConvertCoordinate).
+        /// Counts the seconds from the beginning of year 0 to the given normalized coordinate, negative for a coordinate that precedes it
         /// </summary>
         internal static double CoordinateToAbsoluteSeconds(TIMECoordinate coordinate, TIMECalendarReferenceSystem calendarTRS)
         {
@@ -531,6 +546,14 @@ namespace OWLSharp.Extensions.TIME
                 double daysInYear = monthsInYear.Sum(m => m);
                 totalSeconds += daysInYear * secondsPerDay;
                 currentYear++;
+            }
+
+            //A year before year 0 takes its days off the count, so that dates of the remote past stay ordered (e.g: the Julian Date origin)
+            while (currentYear > targetYear)
+            {
+                currentYear--;
+                uint[] monthsInYear = calendarTRS.Metrics.LeapYearRule?.Invoke(currentYear) ?? calendarTRS.Metrics.Months;
+                totalSeconds -= monthsInYear.Sum(m => m) * secondsPerDay;
             }
 
             // Add months (traverse each month in the target year)

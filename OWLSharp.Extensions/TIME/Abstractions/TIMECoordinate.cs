@@ -58,9 +58,9 @@ namespace OWLSharp.Extensions.TIME
         public static readonly TIMECoordinate TAI = new TIMECoordinate(1972, 1, 1, 0, 0, 0);
 
         /// <summary>
-        /// Represents the LORAN-C epoch (January 1, 1958, 00:00:00 UTC), the reference point for LORAN-C navigation time
+        /// Represents the Julian Date epoch (noon of November 24, 4714 BC in the proleptic Gregorian calendar), the day 0 of astronomers
         /// </summary>
-        public static readonly TIMECoordinate LORANC = new TIMECoordinate(1958, 1, 1, 0, 0, 0);
+        public static readonly TIMECoordinate JulianDate = new TIMECoordinate(-4713, 11, 24, 12, 0, 0);
         #endregion
 
         #region Properties

@@ -68,7 +68,7 @@ namespace OWLSharp.Extensions.TIME
                     { TIMEPositionReferenceSystem.Geologic.ToString(), TIMEPositionReferenceSystem.Geologic },
                     { TIMEPositionReferenceSystem.GPS.ToString(), TIMEPositionReferenceSystem.GPS },
                     { TIMEPositionReferenceSystem.TAI.ToString(), TIMEPositionReferenceSystem.TAI },
-                    { TIMEPositionReferenceSystem.LORANC.ToString(), TIMEPositionReferenceSystem.LORANC }
+                    { TIMEPositionReferenceSystem.JulianDate.ToString(), TIMEPositionReferenceSystem.JulianDate }
                 })
             };
         }
