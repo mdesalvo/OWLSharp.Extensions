@@ -41,7 +41,7 @@ public class TIMEHelperTest : TIMETestOntology
         Assert.IsTrue(ontology.Imports.Any(import => string.Equals(import.IRI, RDFVocabulary.TIME.GREG.DEREFERENCE_URI, StringComparison.Ordinal)));
         Assert.IsTrue(ontology.Imports.Any(import => string.Equals(import.IRI, RDFVocabulary.TIME.THORS.DEREFERENCE_URI, StringComparison.Ordinal)));
         Assert.HasCount(123, ontology.DeclarationAxioms);
-        Assert.HasCount(71, ontology.ClassAxioms);
+        Assert.HasCount(74, ontology.ClassAxioms);
         Assert.HasCount(119, ontology.ObjectPropertyAxioms);
         Assert.HasCount(43, ontology.DataPropertyAxioms);
         Assert.HasCount(89, ontology.AssertionAxioms);
@@ -70,7 +70,7 @@ public class TIMEHelperTest : TIMETestOntology
 
         Assert.HasCount(3, ontology.Imports);
         Assert.HasCount(123, ontology.DeclarationAxioms);
-        Assert.HasCount(71, ontology.ClassAxioms);
+        Assert.HasCount(74, ontology.ClassAxioms);
         Assert.HasCount(119, ontology.ObjectPropertyAxioms);
         Assert.HasCount(43, ontology.DataPropertyAxioms);
         Assert.HasCount(89, ontology.AssertionAxioms);
@@ -86,7 +86,7 @@ public class TIMEHelperTest : TIMETestOntology
 
         Assert.HasCount(3, ontology.Imports);
         Assert.HasCount(109, ontology.DeclarationAxioms);
-        Assert.HasCount(65, ontology.ClassAxioms);
+        Assert.HasCount(68, ontology.ClassAxioms);
         Assert.HasCount(94, ontology.ObjectPropertyAxioms);
         Assert.HasCount(43, ontology.DataPropertyAxioms);
         Assert.HasCount(89, ontology.AssertionAxioms);

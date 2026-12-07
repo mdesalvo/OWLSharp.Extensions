@@ -19,7 +19,7 @@ public static async Task<double?> GetDistanceBetweenFeaturesAsync(OWLOntology on
 public static async Task<double?> GetDistanceBetweenFeaturesAsync(OWLLiteral fromFeatureLiteral, OWLLiteral toFeatureLiteral)
 ```
 
-The coordinates are degrees of longitude and latitude; a degree of longitude is shorter in Tuscany than at the equator. Before measuring, the library projects both shapes on a plane centred on the first one (a Lambert azimuthal equal-area projection), where a metre is a metre in every direction: the distances are those on the ground. The distance between 2 features is the shortest between any geometry of the one and any geometry of the other, 0 when they touch or overlap. When either feature has no geometry the answer is null; a null argument throws an `OWLException`.
+The coordinates are degrees of longitude and latitude; a degree of longitude is shorter in Tuscany than at the equator. Before measuring, the library projects both shapes on a plane centred halfway between them (a Lambert azimuthal equal-area projection), where a metre is a metre in every direction: the distances are those on the ground. The distance between 2 features is the shortest between any geometry of the one and any geometry of the other, 0 when they touch or overlap. When either feature has no geometry the answer is null; a null argument throws an `OWLException`.
 
 ```csharp
 using OWLSharp;

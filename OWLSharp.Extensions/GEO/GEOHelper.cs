@@ -25,8 +25,6 @@ using NetTopologySuite.Geometries;
 using NetTopologySuite.IO;
 using NetTopologySuite.IO.GML2;
 using OWLSharp.Ontology;
-using OWLSharp.Reasoner;
-using ProjNet.CoordinateSystems;
 using ProjNet.CoordinateSystems.Transformations;
 using RDFSharp.Model;
 using RDFSharp.Query;
@@ -229,10 +227,10 @@ namespace OWLSharp.Extensions.GEO
             #endregion
 
             List<GEOEntity> spatialExtentOfFeature = new List<GEOEntity>();
-            Dictionary<string,List<(Geometry,Geometry)>> featuresWithGeometry = await GetFeaturesWithGeometriesAsync(ontology, featureURI.GetIRI());
-            if (featuresWithGeometry.TryGetValue(featureURI.GetIRI().ToString(), out List<(Geometry wgs84,Geometry laz)> featureGeometries))
+            Dictionary<string,List<Geometry>> featuresWithGeometry = await GetFeaturesWithGeometriesAsync(ontology, featureURI.GetIRI());
+            if (featuresWithGeometry.TryGetValue(featureURI.GetIRI().ToString(), out List<Geometry> featureGeometries))
             {
-                foreach (Geometry wgs84Geom in featureGeometries.Select(fg => fg.wgs84))
+                foreach (Geometry wgs84Geom in featureGeometries)
                 {
                     RDFResource geometryUri = new RDFResource((string)wgs84Geom.UserData);
                     switch (wgs84Geom)
@@ -270,26 +268,27 @@ namespace OWLSharp.Extensions.GEO
             #endregion
 
             //Collect WGS84 geometries of "From" feature
-            (Geometry, Geometry) defaultGeometryFrom = await ontology.GetDefaultGeometryOfFeatureAsync(fromFeatureUri.GetIRI());
-            List<(Geometry, Geometry)> geometriesFrom = await ontology.GetSecondaryGeometriesOfFeatureAsync(fromFeatureUri.GetIRI());
-            if (defaultGeometryFrom.Item1 != null && defaultGeometryFrom.Item2 != null)
+            Geometry defaultGeometryFrom = await ontology.GetDefaultGeometryOfFeatureAsync(fromFeatureUri.GetIRI());
+            List<Geometry> geometriesFrom = await ontology.GetSecondaryGeometriesOfFeatureAsync(fromFeatureUri.GetIRI());
+            if (defaultGeometryFrom != null)
                 geometriesFrom.Insert(0, defaultGeometryFrom);
 
             //Collect WGS84 geometries of "To" feature
-            (Geometry, Geometry) defaultGeometryTo = await ontology.GetDefaultGeometryOfFeatureAsync(toFeatureUri.GetIRI());
-            List<(Geometry, Geometry)> geometriesTo = await ontology.GetSecondaryGeometriesOfFeatureAsync(toFeatureUri.GetIRI());
-            if (defaultGeometryTo.Item1 != null && defaultGeometryTo.Item2 != null)
+            Geometry defaultGeometryTo = await ontology.GetDefaultGeometryOfFeatureAsync(toFeatureUri.GetIRI());
+            List<Geometry> geometriesTo = await ontology.GetSecondaryGeometriesOfFeatureAsync(toFeatureUri.GetIRI());
+            if (defaultGeometryTo != null)
                 geometriesTo.Insert(0, defaultGeometryTo);
 
             //Perform spatial analysis between collected geometries (calibrate minimum distance)
-            //using dynamic LAEA centered on first "From" geometry for accurate metric calculation
             double? featuresDistance = double.MaxValue;
             geometriesFrom.ForEach(fromGeom =>
             {
                 geometriesTo.ForEach(toGeom =>
                 {
-                    (Geometry lazFrom, Geometry lazTo) = ProjectToDynamicLAEA(fromGeom.Item1, toGeom.Item1);
-                    double tempDistance = lazFrom.Distance(lazTo);
+                    //Measure on a dynamic LAEA centered halfway between the two geometries, as geof:distance does in RDFSharp
+                    (double centerLon, double centerLat) = RDFGeoConverter.GetDynamicLAEACenter(fromGeom, toGeom);
+                    (MathTransform forward, _) = RDFGeoConverter.CreateDynamicLAEATransforms(centerLon, centerLat);
+                    double tempDistance = RDFGeoConverter.ApplyTransform(fromGeom, forward).Distance(RDFGeoConverter.ApplyTransform(toGeom, forward));
                     if (tempDistance < featuresDistance)
                         featuresDistance = tempDistance;
                 });
@@ -317,20 +316,22 @@ namespace OWLSharp.Extensions.GEO
             #endregion
 
             //Collect WGS84 geometries of "From" feature
-            (Geometry, Geometry) defaultGeometryFrom = await ontology.GetDefaultGeometryOfFeatureAsync(fromFeatureUri.GetIRI());
-            List<(Geometry, Geometry)> geometriesFrom = await ontology.GetSecondaryGeometriesOfFeatureAsync(fromFeatureUri.GetIRI());
-            if (defaultGeometryFrom.Item1 != null && defaultGeometryFrom.Item2 != null)
+            Geometry defaultGeometryFrom = await ontology.GetDefaultGeometryOfFeatureAsync(fromFeatureUri.GetIRI());
+            List<Geometry> geometriesFrom = await ontology.GetSecondaryGeometriesOfFeatureAsync(fromFeatureUri.GetIRI());
+            if (defaultGeometryFrom != null)
                 geometriesFrom.Insert(0, defaultGeometryFrom);
 
             //Transform "To" feature into WGS84 geometry
             Geometry wgs84GeometryTo = ParseAndValidateWGS84Geometry(toFeatureTypedLiteral);
 
-            //Perform spatial analysis using dynamic LAEA centered on "From" geometry
+            //Perform spatial analysis between collected geometries (calibrate minimum distance)
             double? featuresDistance = double.MaxValue;
             geometriesFrom.ForEach(fromGeom =>
             {
-                (Geometry lazFrom, Geometry lazTo) = ProjectToDynamicLAEA(fromGeom.Item1, wgs84GeometryTo);
-                double tempDistance = lazFrom.Distance(lazTo);
+                //Measure on a dynamic LAEA centered halfway between the two geometries, as geof:distance does in RDFSharp
+                (double centerLon, double centerLat) = RDFGeoConverter.GetDynamicLAEACenter(fromGeom, wgs84GeometryTo);
+                (MathTransform forward, _) = RDFGeoConverter.CreateDynamicLAEATransforms(centerLon, centerLat);
+                double tempDistance = RDFGeoConverter.ApplyTransform(fromGeom, forward).Distance(RDFGeoConverter.ApplyTransform(wgs84GeometryTo, forward));
                 if (tempDistance < featuresDistance)
                     featuresDistance = tempDistance;
             });
@@ -362,9 +363,10 @@ namespace OWLSharp.Extensions.GEO
             //Transform "To" feature into WGS84 geometry
             Geometry wgs84GeometryTo = ParseAndValidateWGS84Geometry(toFeatureTypedLiteral);
 
-            //Perform spatial analysis using dynamic LAEA centered on "From" geometry
-            (Geometry lazFrom, Geometry lazTo) = ProjectToDynamicLAEA(wgs84GeometryFrom, wgs84GeometryTo);
-            return await Task.FromResult(lazFrom.Distance(lazTo));
+            //Measure on a dynamic LAEA centered halfway between the two geometries, as geof:distance does in RDFSharp
+            (double centerLon, double centerLat) = RDFGeoConverter.GetDynamicLAEACenter(wgs84GeometryFrom, wgs84GeometryTo);
+            (MathTransform forward, _) = RDFGeoConverter.CreateDynamicLAEATransforms(centerLon, centerLat);
+            return await Task.FromResult(RDFGeoConverter.ApplyTransform(wgs84GeometryFrom, forward).Distance(RDFGeoConverter.ApplyTransform(wgs84GeometryTo, forward)));
         }
 
         /// <summary>
@@ -381,17 +383,18 @@ namespace OWLSharp.Extensions.GEO
             #endregion
 
             //Collect WGS84 geometries of feature
-            (Geometry, Geometry) defaultGeometry = await ontology.GetDefaultGeometryOfFeatureAsync(featureUri.GetIRI());
-            List<(Geometry, Geometry)> geometries = await ontology.GetSecondaryGeometriesOfFeatureAsync(featureUri.GetIRI());
-            if (defaultGeometry.Item1 != null && defaultGeometry.Item2 != null)
+            Geometry defaultGeometry = await ontology.GetDefaultGeometryOfFeatureAsync(featureUri.GetIRI());
+            List<Geometry> geometries = await ontology.GetSecondaryGeometriesOfFeatureAsync(featureUri.GetIRI());
+            if (defaultGeometry != null)
                 geometries.Insert(0, defaultGeometry);
 
-            //Perform spatial analysis using dynamic LAEA (calibrate maximum length)
+            //Perform spatial analysis between collected geometries (calibrate maximum length)
             double? featureLength = double.MinValue;
             geometries.ForEach(geom =>
             {
-                Geometry lazGeom = ProjectToDynamicLAEA(geom.Item1);
-                double tempLength = lazGeom.Length;
+                //Measure each geometry on a dynamic LAEA centered on it, where the length keeps its metric precision
+                (MathTransform forward, _) = RDFGeoConverter.CreateDynamicLAEATransforms(geom.Centroid.X, geom.Centroid.Y);
+                double tempLength = RDFGeoConverter.ApplyTransform(geom, forward).Length;
                 if (tempLength > featureLength)
                     featureLength = tempLength;
             });
@@ -413,11 +416,12 @@ namespace OWLSharp.Extensions.GEO
                 throw new OWLException($"Cannot get length of feature because given '{nameof(featureLiteral)}' parameter is not a geographic typed literal");
             #endregion
 
-            //Transform feature into WGS84 geometry and project to dynamic LAEA
+            //Transform feature into WGS84 geometry
             Geometry wgs84Geometry = ParseAndValidateWGS84Geometry(featureTypedLiteral);
-            Geometry lazGeometry = ProjectToDynamicLAEA(wgs84Geometry);
 
-            return await Task.FromResult(lazGeometry.Length);
+            //Measure the geometry on a dynamic LAEA centered on it, where the length keeps its metric precision
+            (MathTransform forward, _) = RDFGeoConverter.CreateDynamicLAEATransforms(wgs84Geometry.Centroid.X, wgs84Geometry.Centroid.Y);
+            return await Task.FromResult(RDFGeoConverter.ApplyTransform(wgs84Geometry, forward).Length);
         }
 
         /// <summary>
@@ -434,17 +438,18 @@ namespace OWLSharp.Extensions.GEO
             #endregion
 
             //Collect WGS84 geometries of feature
-            (Geometry, Geometry) defaultGeometry = await ontology.GetDefaultGeometryOfFeatureAsync(featureUri.GetIRI());
-            List<(Geometry, Geometry)> geometries = await ontology.GetSecondaryGeometriesOfFeatureAsync(featureUri.GetIRI());
-            if (defaultGeometry.Item1 != null && defaultGeometry.Item2 != null)
+            Geometry defaultGeometry = await ontology.GetDefaultGeometryOfFeatureAsync(featureUri.GetIRI());
+            List<Geometry> geometries = await ontology.GetSecondaryGeometriesOfFeatureAsync(featureUri.GetIRI());
+            if (defaultGeometry != null)
                 geometries.Insert(0, defaultGeometry);
 
-            //Perform spatial analysis using dynamic LAEA (calibrate maximum area)
+            //Perform spatial analysis between collected geometries (calibrate maximum area)
             double? featureArea = double.MinValue;
             geometries.ForEach(geom =>
             {
-                Geometry lazGeom = ProjectToDynamicLAEA(geom.Item1);
-                double tempArea = lazGeom.Area;
+                //Measure each geometry on a dynamic LAEA centered on it, where the area keeps its metric precision
+                (MathTransform forward, _) = RDFGeoConverter.CreateDynamicLAEATransforms(geom.Centroid.X, geom.Centroid.Y);
+                double tempArea = RDFGeoConverter.ApplyTransform(geom, forward).Area;
                 if (tempArea > featureArea)
                     featureArea = tempArea;
             });
@@ -466,11 +471,12 @@ namespace OWLSharp.Extensions.GEO
                 throw new OWLException($"Cannot get area of feature because given '{nameof(featureLiteral)}' parameter is not a geographic typed literal");
             #endregion
 
-            //Transform feature into WGS84 geometry and project to dynamic LAEA
+            //Transform feature into WGS84 geometry
             Geometry wgs84Geometry = ParseAndValidateWGS84Geometry(featureTypedLiteral);
-            Geometry lazGeometry = ProjectToDynamicLAEA(wgs84Geometry);
 
-            return await Task.FromResult(lazGeometry.Area);
+            //Measure the geometry on a dynamic LAEA centered on it, where the area keeps its metric precision
+            (MathTransform forward, _) = RDFGeoConverter.CreateDynamicLAEATransforms(wgs84Geometry.Centroid.X, wgs84Geometry.Centroid.Y);
+            return await Task.FromResult(RDFGeoConverter.ApplyTransform(wgs84Geometry, forward).Area);
         }
         #endregion
 
@@ -570,24 +576,24 @@ namespace OWLSharp.Extensions.GEO
             Geometry wgs84CentroidOfFeature = ParseAndValidateWGS84Geometry(centroidOfFeature);
 
             //Create dynamic LAEA centered on centroid of feature for accurate distance calculation
-            (MathTransform forward, _) = CreateDynamicLAEATransforms(wgs84CentroidOfFeature.Centroid.X, wgs84CentroidOfFeature.Centroid.Y);
-            Geometry lazCentroidOfFeature = ApplyTransform(wgs84CentroidOfFeature, forward);
+            (MathTransform forward, _) = RDFGeoConverter.CreateDynamicLAEATransforms(wgs84CentroidOfFeature.Centroid.X, wgs84CentroidOfFeature.Centroid.Y);
+            Geometry lazCentroidOfFeature = RDFGeoConverter.ApplyTransform(wgs84CentroidOfFeature, forward);
 
             //Retrieve WKT/GML serialization of features
-            Dictionary<string,List<(Geometry,Geometry)>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
+            Dictionary<string,List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
 
             //Perform spatial analysis between collected geometries:
             //iterate geometries and collect those within given radius
             List<RDFResource> featuresWithinDistance = new List<RDFResource>();
-            foreach (KeyValuePair<string,List<(Geometry,Geometry)>> featureWithGeometry in featuresWithGeometry)
+            foreach (KeyValuePair<string,List<Geometry>> featureWithGeometry in featuresWithGeometry)
             {
                 //Obviously exclude the given feature itself
                 if (string.Equals(featureWithGeometry.Key, featureUri.GetIRI().ToString()))
                     continue;
 
-                foreach ((Geometry, Geometry) geometryOfFeature in featureWithGeometry.Value)
+                foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
                 {
-                    Geometry lazGeometryOfFeature = ApplyTransform(geometryOfFeature.Item1, forward);
+                    Geometry lazGeometryOfFeature = RDFGeoConverter.ApplyTransform(geometryOfFeature, forward);
                     if (lazGeometryOfFeature.IsWithinDistance(lazCentroidOfFeature, distanceMeters))
                     {
                         featuresWithinDistance.Add(new RDFResource(featureWithGeometry.Key));
@@ -618,20 +624,20 @@ namespace OWLSharp.Extensions.GEO
 
             //Create dynamic LAEA centered on centroid of feature for accurate distance calculation
             Point wgs84Centroid = wgs84Geometry.Centroid;
-            (MathTransform forward, _) = CreateDynamicLAEATransforms(wgs84Centroid.X, wgs84Centroid.Y);
-            Geometry lazCentroidOfFeature = ApplyTransform(wgs84Centroid, forward);
+            (MathTransform forward, _) = RDFGeoConverter.CreateDynamicLAEATransforms(wgs84Centroid.X, wgs84Centroid.Y);
+            Geometry lazCentroidOfFeature = RDFGeoConverter.ApplyTransform(wgs84Centroid, forward);
 
             //Retrieve WKT/GML serialization of features
-            Dictionary<string,List<(Geometry,Geometry)>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
+            Dictionary<string,List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
 
             //Perform spatial analysis between collected geometries:
             //iterate geometries and collect those within given radius
             List<RDFResource> featuresWithinDistance = new List<RDFResource>();
-            foreach (KeyValuePair<string,List<(Geometry,Geometry)>> featureWithGeometry in featuresWithGeometry)
+            foreach (KeyValuePair<string,List<Geometry>> featureWithGeometry in featuresWithGeometry)
             {
-                foreach ((Geometry, Geometry) geometryOfFeature in featureWithGeometry.Value)
+                foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
                 {
-                    Geometry lazGeometryOfFeature = ApplyTransform(geometryOfFeature.Item1, forward);
+                    Geometry lazGeometryOfFeature = RDFGeoConverter.ApplyTransform(geometryOfFeature, forward);
                     if (lazGeometryOfFeature.IsWithinDistance(lazCentroidOfFeature, distanceMeters))
                         featuresWithinDistance.Add(new RDFResource(featureWithGeometry.Key));
                 }
@@ -654,28 +660,28 @@ namespace OWLSharp.Extensions.GEO
             #endregion
 
             //Analyze default geometry of feature
-            (Geometry, Geometry) defaultGeometry = await ontology.GetDefaultGeometryOfFeatureAsync(featureUri.GetIRI());
-            if (defaultGeometry.Item1 != null && defaultGeometry.Item2 != null)
+            Geometry defaultGeometry = await ontology.GetDefaultGeometryOfFeatureAsync(featureUri.GetIRI());
+            if (defaultGeometry != null)
             {
                 //Create dynamic LAEA centered on the feature: an azimuthal projection keeps the true directions from its center
-                (MathTransform forward, _) = CreateDynamicLAEATransforms(defaultGeometry.Item1.Centroid.X, defaultGeometry.Item1.Centroid.Y);
-                Geometry lazDefaultGeometry = ApplyTransform(defaultGeometry.Item1, forward);
+                (MathTransform forward, _) = RDFGeoConverter.CreateDynamicLAEATransforms(defaultGeometry.Centroid.X, defaultGeometry.Centroid.Y);
+                Geometry lazDefaultGeometry = RDFGeoConverter.ApplyTransform(defaultGeometry, forward);
 
                 //Retrieve WKT/GML serialization of features
-                Dictionary<string, List<(Geometry, Geometry)>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
+                Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
 
                 //Perform spatial analysis between collected geometries
                 List<RDFResource> featuresDirection = new List<RDFResource>();
-                foreach (KeyValuePair<string, List<(Geometry, Geometry)>> featureWithGeometry in featuresWithGeometry)
+                foreach (KeyValuePair<string, List<Geometry>> featureWithGeometry in featuresWithGeometry)
                 {
                     //Obviously exclude the given feature itself
                     if (string.Equals(featureWithGeometry.Key, featureUri.GetIRI().ToString()))
                         continue;
 
-                    foreach ((Geometry, Geometry) geometryOfFeature in featureWithGeometry.Value)
+                    foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
                     {
                         //Every other feature goes on the plane of the given one, so north stays the north of its meridian
-                        if (ApplyTransform(geometryOfFeature.Item1, forward).Coordinates.Any(c1 => lazDefaultGeometry.Coordinates.Any(c2 => MatchCoordinates(c1, c2, geoDirection))))
+                        if (RDFGeoConverter.ApplyTransform(geometryOfFeature, forward).Coordinates.Any(c1 => lazDefaultGeometry.Coordinates.Any(c2 => MatchCoordinates(c1, c2, geoDirection))))
                             featuresDirection.Add(new RDFResource(featureWithGeometry.Key));
                     }
                 }
@@ -684,28 +690,28 @@ namespace OWLSharp.Extensions.GEO
             }
 
             //Analyze secondary geometries of feature
-            List<(Geometry, Geometry)> secondaryGeometries = await ontology.GetSecondaryGeometriesOfFeatureAsync(featureUri.GetIRI());
+            List<Geometry> secondaryGeometries = await ontology.GetSecondaryGeometriesOfFeatureAsync(featureUri.GetIRI());
             if (secondaryGeometries.Count > 0)
             {
                 //Create dynamic LAEA centered on the first secondary geometry, as the derived geometries of the feature do
-                (MathTransform forward, _) = CreateDynamicLAEATransforms(secondaryGeometries[0].Item1.Centroid.X, secondaryGeometries[0].Item1.Centroid.Y);
-                List<Geometry> lazSecondaryGeometries = secondaryGeometries.Select(secondaryGeometry => ApplyTransform(secondaryGeometry.Item1, forward)).ToList();
+                (MathTransform forward, _) = RDFGeoConverter.CreateDynamicLAEATransforms(secondaryGeometries[0].Centroid.X, secondaryGeometries[0].Centroid.Y);
+                List<Geometry> lazSecondaryGeometries = secondaryGeometries.Select(secondaryGeometry => RDFGeoConverter.ApplyTransform(secondaryGeometry, forward)).ToList();
 
                 //Retrieve WKT/GML serialization of features
-                Dictionary<string, List<(Geometry, Geometry)>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
+                Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
 
                 //Perform spatial analysis between collected geometries
                 List<RDFResource> featuresDirection = new List<RDFResource>();
-                foreach (KeyValuePair<string, List<(Geometry, Geometry)>> featureWithGeometry in featuresWithGeometry)
+                foreach (KeyValuePair<string, List<Geometry>> featureWithGeometry in featuresWithGeometry)
                 {
                     //Obviously exclude the given feature itself
                     if (string.Equals(featureWithGeometry.Key, featureUri.GetIRI().ToString()))
                         continue;
 
-                    foreach ((Geometry, Geometry) geometryOfFeature in featureWithGeometry.Value)
+                    foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
                     {
                         //Every other feature goes on the plane of the given one, so north stays the north of its meridian
-                        if (ApplyTransform(geometryOfFeature.Item1, forward).Coordinates.Any(c1 => lazSecondaryGeometries.Any(lazSecondaryGeometry => lazSecondaryGeometry.Coordinates.Any(c2 => MatchCoordinates(c1, c2, geoDirection)))))
+                        if (RDFGeoConverter.ApplyTransform(geometryOfFeature, forward).Coordinates.Any(c1 => lazSecondaryGeometries.Any(lazSecondaryGeometry => lazSecondaryGeometry.Coordinates.Any(c2 => MatchCoordinates(c1, c2, geoDirection)))))
                             featuresDirection.Add(new RDFResource(featureWithGeometry.Key));
                     }
                 }
@@ -735,20 +741,20 @@ namespace OWLSharp.Extensions.GEO
             Geometry wgs84Geometry = ParseAndValidateWGS84Geometry(featureTypedLiteral);
 
             //Create dynamic LAEA centered on the literal: an azimuthal projection keeps the true directions from its center
-            (MathTransform forward, _) = CreateDynamicLAEATransforms(wgs84Geometry.Centroid.X, wgs84Geometry.Centroid.Y);
-            Geometry lazGeometry = ApplyTransform(wgs84Geometry, forward);
+            (MathTransform forward, _) = RDFGeoConverter.CreateDynamicLAEATransforms(wgs84Geometry.Centroid.X, wgs84Geometry.Centroid.Y);
+            Geometry lazGeometry = RDFGeoConverter.ApplyTransform(wgs84Geometry, forward);
 
             //Retrieve WKT/GML serialization of features
-            Dictionary<string, List<(Geometry, Geometry)>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
+            Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
 
             //Perform spatial analysis between collected geometries
             List<RDFResource> featuresDirection = new List<RDFResource>();
-            foreach (KeyValuePair<string, List<(Geometry, Geometry)>> featureWithGeometry in featuresWithGeometry)
+            foreach (KeyValuePair<string, List<Geometry>> featureWithGeometry in featuresWithGeometry)
             {
-                foreach ((Geometry, Geometry) geometryOfFeature in featureWithGeometry.Value)
+                foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
                 {
                     //Every feature goes on the plane of the literal, so north stays the north of its meridian
-                    if (ApplyTransform(geometryOfFeature.Item1, forward).Coordinates.Any(c1 => lazGeometry.Coordinates.Any(c2 => MatchCoordinates(c1, c2, geoDirection))))
+                    if (RDFGeoConverter.ApplyTransform(geometryOfFeature, forward).Coordinates.Any(c1 => lazGeometry.Coordinates.Any(c2 => MatchCoordinates(c1, c2, geoDirection))))
                         featuresDirection.Add(new RDFResource(featureWithGeometry.Key));
                 }
             }
@@ -770,23 +776,23 @@ namespace OWLSharp.Extensions.GEO
             #endregion
 
             //Analyze default geometry of feature
-            (Geometry, Geometry) defaultGeometry = await ontology.GetDefaultGeometryOfFeatureAsync(featureUri.GetIRI());
-            if (defaultGeometry.Item1 != null && defaultGeometry.Item2 != null)
+            Geometry defaultGeometry = await ontology.GetDefaultGeometryOfFeatureAsync(featureUri.GetIRI());
+            if (defaultGeometry != null)
             {
                 //Retrieve WKT/GML serialization of features
-                Dictionary<string, List<(Geometry, Geometry)>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
+                Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
 
                 //Perform spatial analysis between collected geometries
                 List<RDFResource> featuresInteraction = new List<RDFResource>();
-                foreach (KeyValuePair<string, List<(Geometry, Geometry)>> featureWithGeometry in featuresWithGeometry)
+                foreach (KeyValuePair<string, List<Geometry>> featureWithGeometry in featuresWithGeometry)
                 {
                     //Obviously exclude the given feature itself
                     if (string.Equals(featureWithGeometry.Key, featureUri.GetIRI().ToString()))
                         continue;
 
-                    foreach ((Geometry, Geometry) geometryOfFeature in featureWithGeometry.Value)
+                    foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
                     {
-                        if (defaultGeometry.Item2.Crosses(geometryOfFeature.Item2))
+                        if (EvaluateSpatialRelation(defaultGeometry, geometryOfFeature, GEOEnums.GeoSpatialRelation.Crosses))
                             featuresInteraction.Add(new RDFResource(featureWithGeometry.Key));
                     }
                 }
@@ -795,23 +801,23 @@ namespace OWLSharp.Extensions.GEO
             }
 
             //Analyze secondary geometries of feature
-            List<(Geometry, Geometry)> secondaryGeometries = await ontology.GetSecondaryGeometriesOfFeatureAsync(featureUri.GetIRI());
+            List<Geometry> secondaryGeometries = await ontology.GetSecondaryGeometriesOfFeatureAsync(featureUri.GetIRI());
             if (secondaryGeometries.Count > 0)
             {
                 //Retrieve WKT/GML serialization of features
-                Dictionary<string, List<(Geometry, Geometry)>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
+                Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
 
                 //Perform spatial analysis between collected geometries
                 List<RDFResource> featuresInteraction = new List<RDFResource>();
-                foreach (KeyValuePair<string, List<(Geometry, Geometry)>> featureWithGeometry in featuresWithGeometry)
+                foreach (KeyValuePair<string, List<Geometry>> featureWithGeometry in featuresWithGeometry)
                 {
                     //Obviously exclude the given feature itself
                     if (string.Equals(featureWithGeometry.Key, featureUri.GetIRI().ToString()))
                         continue;
 
-                    foreach ((Geometry, Geometry) geometryOfFeature in featureWithGeometry.Value)
+                    foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
                     {
-                        if (secondaryGeometries.Any(sg => sg.Item2.Crosses(geometryOfFeature.Item2)))
+                        if (secondaryGeometries.Any(sg => EvaluateSpatialRelation(sg, geometryOfFeature, GEOEnums.GeoSpatialRelation.Crosses)))
                             featuresInteraction.Add(new RDFResource(featureWithGeometry.Key));
                     }
                 }
@@ -839,18 +845,17 @@ namespace OWLSharp.Extensions.GEO
 
             //Transform feature into geometry
             Geometry wgs84Geometry = ParseAndValidateWGS84Geometry(featureTypedLiteral);
-            Geometry lazGeometry = RDFGeoConverter.GetLambertAzimuthalGeometryFromWGS84(wgs84Geometry);
 
             //Retrieve WKT/GML serialization of features
-            Dictionary<string, List<(Geometry, Geometry)>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
+            Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
 
             //Perform spatial analysis between collected geometries
             List<RDFResource> featuresDirectionOf = new List<RDFResource>();
-            foreach (KeyValuePair<string, List<(Geometry, Geometry)>> featureWithGeometry in featuresWithGeometry)
+            foreach (KeyValuePair<string, List<Geometry>> featureWithGeometry in featuresWithGeometry)
             {
-                foreach ((Geometry, Geometry) geometryOfFeature in featureWithGeometry.Value)
+                foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
                 {
-                    if (lazGeometry.Crosses(geometryOfFeature.Item2))
+                    if (EvaluateSpatialRelation(wgs84Geometry, geometryOfFeature, GEOEnums.GeoSpatialRelation.Crosses))
                         featuresDirectionOf.Add(new RDFResource(featureWithGeometry.Key));
                 }
             }
@@ -872,23 +877,23 @@ namespace OWLSharp.Extensions.GEO
             #endregion
 
             //Analyze default geometry of feature
-            (Geometry, Geometry) defaultGeometry = await ontology.GetDefaultGeometryOfFeatureAsync(featureUri.GetIRI());
-            if (defaultGeometry.Item1 != null && defaultGeometry.Item2 != null)
+            Geometry defaultGeometry = await ontology.GetDefaultGeometryOfFeatureAsync(featureUri.GetIRI());
+            if (defaultGeometry != null)
             {
                 //Retrieve WKT/GML serialization of features
-                Dictionary<string, List<(Geometry, Geometry)>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
+                Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
 
                 //Perform spatial analysis between collected geometries
                 List<RDFResource> featuresInteraction = new List<RDFResource>();
-                foreach (KeyValuePair<string, List<(Geometry, Geometry)>> featureWithGeometry in featuresWithGeometry)
+                foreach (KeyValuePair<string, List<Geometry>> featureWithGeometry in featuresWithGeometry)
                 {
                     //Obviously exclude the given feature itself
                     if (string.Equals(featureWithGeometry.Key, featureUri.GetIRI().ToString()))
                         continue;
 
-                    foreach ((Geometry, Geometry) geometryOfFeature in featureWithGeometry.Value)
+                    foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
                     {
-                        if (defaultGeometry.Item2.Touches(geometryOfFeature.Item2))
+                        if (EvaluateSpatialRelation(defaultGeometry, geometryOfFeature, GEOEnums.GeoSpatialRelation.Touches))
                             featuresInteraction.Add(new RDFResource(featureWithGeometry.Key));
                     }
                 }
@@ -897,23 +902,23 @@ namespace OWLSharp.Extensions.GEO
             }
 
             //Analyze secondary geometries of feature
-            List<(Geometry, Geometry)> secondaryGeometries = await ontology.GetSecondaryGeometriesOfFeatureAsync(featureUri.GetIRI());
+            List<Geometry> secondaryGeometries = await ontology.GetSecondaryGeometriesOfFeatureAsync(featureUri.GetIRI());
             if (secondaryGeometries.Count > 0)
             {
                 //Retrieve WKT/GML serialization of features
-                Dictionary<string, List<(Geometry, Geometry)>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
+                Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
 
                 //Perform spatial analysis between collected geometries
                 List<RDFResource> featuresInteraction = new List<RDFResource>();
-                foreach (KeyValuePair<string, List<(Geometry, Geometry)>> featureWithGeometry in featuresWithGeometry)
+                foreach (KeyValuePair<string, List<Geometry>> featureWithGeometry in featuresWithGeometry)
                 {
                     //Obviously exclude the given feature itself
                     if (string.Equals(featureWithGeometry.Key, featureUri.GetIRI().ToString()))
                         continue;
 
-                    foreach ((Geometry, Geometry) geometryOfFeature in featureWithGeometry.Value)
+                    foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
                     {
-                        if (secondaryGeometries.Any(sg => sg.Item2.Touches(geometryOfFeature.Item2)))
+                        if (secondaryGeometries.Any(sg => EvaluateSpatialRelation(sg, geometryOfFeature, GEOEnums.GeoSpatialRelation.Touches)))
                             featuresInteraction.Add(new RDFResource(featureWithGeometry.Key));
                     }
                 }
@@ -941,18 +946,17 @@ namespace OWLSharp.Extensions.GEO
 
             //Transform feature into geometry
             Geometry wgs84Geometry = ParseAndValidateWGS84Geometry(featureTypedLiteral);
-            Geometry lazGeometry = RDFGeoConverter.GetLambertAzimuthalGeometryFromWGS84(wgs84Geometry);
 
             //Retrieve WKT/GML serialization of features
-            Dictionary<string, List<(Geometry, Geometry)>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
+            Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
 
             //Perform spatial analysis between collected geometries
             List<RDFResource> featuresDirectionOf = new List<RDFResource>();
-            foreach (KeyValuePair<string, List<(Geometry, Geometry)>> featureWithGeometry in featuresWithGeometry)
+            foreach (KeyValuePair<string, List<Geometry>> featureWithGeometry in featuresWithGeometry)
             {
-                foreach ((Geometry, Geometry) geometryOfFeature in featureWithGeometry.Value)
+                foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
                 {
-                    if (lazGeometry.Touches(geometryOfFeature.Item2))
+                    if (EvaluateSpatialRelation(wgs84Geometry, geometryOfFeature, GEOEnums.GeoSpatialRelation.Touches))
                         featuresDirectionOf.Add(new RDFResource(featureWithGeometry.Key));
                 }
             }
@@ -974,23 +978,23 @@ namespace OWLSharp.Extensions.GEO
             #endregion
 
             //Analyze default geometry of feature
-            (Geometry, Geometry) defaultGeometry = await ontology.GetDefaultGeometryOfFeatureAsync(featureUri.GetIRI());
-            if (defaultGeometry.Item1 != null && defaultGeometry.Item2 != null)
+            Geometry defaultGeometry = await ontology.GetDefaultGeometryOfFeatureAsync(featureUri.GetIRI());
+            if (defaultGeometry != null)
             {
                 //Retrieve WKT/GML serialization of features
-                Dictionary<string, List<(Geometry, Geometry)>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
+                Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
 
                 //Perform spatial analysis between collected geometries
                 List<RDFResource> featuresInteraction = new List<RDFResource>();
-                foreach (KeyValuePair<string, List<(Geometry, Geometry)>> featureWithGeometry in featuresWithGeometry)
+                foreach (KeyValuePair<string, List<Geometry>> featureWithGeometry in featuresWithGeometry)
                 {
                     //Obviously exclude the given feature itself
                     if (string.Equals(featureWithGeometry.Key, featureUri.GetIRI().ToString()))
                         continue;
 
-                    foreach ((Geometry, Geometry) geometryOfFeature in featureWithGeometry.Value)
+                    foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
                     {
-                        if (defaultGeometry.Item2.Overlaps(geometryOfFeature.Item2))
+                        if (EvaluateSpatialRelation(defaultGeometry, geometryOfFeature, GEOEnums.GeoSpatialRelation.Overlaps))
                             featuresInteraction.Add(new RDFResource(featureWithGeometry.Key));
                     }
                 }
@@ -999,23 +1003,23 @@ namespace OWLSharp.Extensions.GEO
             }
 
             //Analyze secondary geometries of feature
-            List<(Geometry, Geometry)> secondaryGeometries = await ontology.GetSecondaryGeometriesOfFeatureAsync(featureUri.GetIRI());
+            List<Geometry> secondaryGeometries = await ontology.GetSecondaryGeometriesOfFeatureAsync(featureUri.GetIRI());
             if (secondaryGeometries.Count > 0)
             {
                 //Retrieve WKT/GML serialization of features
-                Dictionary<string, List<(Geometry, Geometry)>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
+                Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
 
                 //Perform spatial analysis between collected geometries
                 List<RDFResource> featuresInteraction = new List<RDFResource>();
-                foreach (KeyValuePair<string, List<(Geometry, Geometry)>> featureWithGeometry in featuresWithGeometry)
+                foreach (KeyValuePair<string, List<Geometry>> featureWithGeometry in featuresWithGeometry)
                 {
                     //Obviously exclude the given feature itself
                     if (string.Equals(featureWithGeometry.Key, featureUri.GetIRI().ToString()))
                         continue;
 
-                    foreach ((Geometry, Geometry) geometryOfFeature in featureWithGeometry.Value)
+                    foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
                     {
-                        if (secondaryGeometries.Any(sg => sg.Item2.Overlaps(geometryOfFeature.Item2)))
+                        if (secondaryGeometries.Any(sg => EvaluateSpatialRelation(sg, geometryOfFeature, GEOEnums.GeoSpatialRelation.Overlaps)))
                             featuresInteraction.Add(new RDFResource(featureWithGeometry.Key));
                     }
                 }
@@ -1043,18 +1047,17 @@ namespace OWLSharp.Extensions.GEO
 
             //Transform feature into geometry
             Geometry wgs84Geometry = ParseAndValidateWGS84Geometry(featureTypedLiteral);
-            Geometry lazGeometry = RDFGeoConverter.GetLambertAzimuthalGeometryFromWGS84(wgs84Geometry);
 
             //Retrieve WKT/GML serialization of features
-            Dictionary<string, List<(Geometry, Geometry)>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
+            Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
 
             //Perform spatial analysis between collected geometries
             List<RDFResource> featuresDirectionOf = new List<RDFResource>();
-            foreach (KeyValuePair<string, List<(Geometry, Geometry)>> featureWithGeometry in featuresWithGeometry)
+            foreach (KeyValuePair<string, List<Geometry>> featureWithGeometry in featuresWithGeometry)
             {
-                foreach ((Geometry, Geometry) geometryOfFeature in featureWithGeometry.Value)
+                foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
                 {
-                    if (lazGeometry.Overlaps(geometryOfFeature.Item2))
+                    if (EvaluateSpatialRelation(wgs84Geometry, geometryOfFeature, GEOEnums.GeoSpatialRelation.Overlaps))
                         featuresDirectionOf.Add(new RDFResource(featureWithGeometry.Key));
                 }
             }
@@ -1076,23 +1079,23 @@ namespace OWLSharp.Extensions.GEO
             #endregion
 
             //Analyze default geometry of feature
-            (Geometry, Geometry) defaultGeometry = await ontology.GetDefaultGeometryOfFeatureAsync(featureUri.GetIRI());
-            if (defaultGeometry.Item1 != null && defaultGeometry.Item2 != null)
+            Geometry defaultGeometry = await ontology.GetDefaultGeometryOfFeatureAsync(featureUri.GetIRI());
+            if (defaultGeometry != null)
             {
                 //Retrieve WKT/GML serialization of features
-                Dictionary<string, List<(Geometry, Geometry)>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
+                Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
 
                 //Perform spatial analysis between collected geometries
                 List<RDFResource> featuresInteraction = new List<RDFResource>();
-                foreach (KeyValuePair<string, List<(Geometry, Geometry)>> featureWithGeometry in featuresWithGeometry)
+                foreach (KeyValuePair<string, List<Geometry>> featureWithGeometry in featuresWithGeometry)
                 {
                     //Obviously exclude the given feature itself
                     if (string.Equals(featureWithGeometry.Key, featureUri.GetIRI().ToString()))
                         continue;
 
-                    foreach ((Geometry, Geometry) geometryOfFeature in featureWithGeometry.Value)
+                    foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
                     {
-                        if (defaultGeometry.Item2.Contains(geometryOfFeature.Item2))
+                        if (EvaluateSpatialRelation(defaultGeometry, geometryOfFeature, GEOEnums.GeoSpatialRelation.Contains))
                             featuresInteraction.Add(new RDFResource(featureWithGeometry.Key));
                     }
                 }
@@ -1101,22 +1104,22 @@ namespace OWLSharp.Extensions.GEO
             }
 
             //Analyze secondary geometries of feature
-            List<(Geometry, Geometry)> secondaryGeometries = await ontology.GetSecondaryGeometriesOfFeatureAsync(featureUri.GetIRI());
+            List<Geometry> secondaryGeometries = await ontology.GetSecondaryGeometriesOfFeatureAsync(featureUri.GetIRI());
             if (secondaryGeometries.Count > 0)
             {
                 //Retrieve WKT/GML serialization of features
-                Dictionary<string, List<(Geometry, Geometry)>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
+                Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
 
                 //Perform spatial analysis between collected geometries
                 List<RDFResource> featuresInteraction = new List<RDFResource>();
-                foreach (KeyValuePair<string, List<(Geometry, Geometry)>> featureWithGeometry in featuresWithGeometry)
+                foreach (KeyValuePair<string, List<Geometry>> featureWithGeometry in featuresWithGeometry)
                 {
                     //Obviously exclude the given feature itself
                     if (string.Equals(featureWithGeometry.Key, featureUri.GetIRI().ToString()))
                         continue;
 
-                    foreach ((Geometry, Geometry) geometryOfFeature in featureWithGeometry.Value)
-                        if (secondaryGeometries.Any(sg => sg.Item2.Contains(geometryOfFeature.Item2)))
+                    foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
+                        if (secondaryGeometries.Any(sg => EvaluateSpatialRelation(sg, geometryOfFeature, GEOEnums.GeoSpatialRelation.Contains)))
                         {
                             featuresInteraction.Add(new RDFResource(featureWithGeometry.Key));
                         }
@@ -1145,18 +1148,17 @@ namespace OWLSharp.Extensions.GEO
 
             //Transform feature into geometry
             Geometry wgs84Geometry = ParseAndValidateWGS84Geometry(featureTypedLiteral);
-            Geometry lazGeometry = RDFGeoConverter.GetLambertAzimuthalGeometryFromWGS84(wgs84Geometry);
 
             //Retrieve WKT/GML serialization of features
-            Dictionary<string, List<(Geometry, Geometry)>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
+            Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
 
             //Perform spatial analysis between collected geometries
             List<RDFResource> featuresDirectionOf = new List<RDFResource>();
-            foreach (KeyValuePair<string, List<(Geometry, Geometry)>> featureWithGeometry in featuresWithGeometry)
+            foreach (KeyValuePair<string, List<Geometry>> featureWithGeometry in featuresWithGeometry)
             {
-                foreach ((Geometry, Geometry) geometryOfFeature in featureWithGeometry.Value)
+                foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
                 {
-                    if (lazGeometry.Contains(geometryOfFeature.Item2))
+                    if (EvaluateSpatialRelation(wgs84Geometry, geometryOfFeature, GEOEnums.GeoSpatialRelation.Contains))
                         featuresDirectionOf.Add(new RDFResource(featureWithGeometry.Key));
                 }
             }
@@ -1178,23 +1180,23 @@ namespace OWLSharp.Extensions.GEO
             #endregion
 
             //Analyze default geometry of feature
-            (Geometry, Geometry) defaultGeometry = await ontology.GetDefaultGeometryOfFeatureAsync(featureUri.GetIRI());
-            if (defaultGeometry.Item1 != null && defaultGeometry.Item2 != null)
+            Geometry defaultGeometry = await ontology.GetDefaultGeometryOfFeatureAsync(featureUri.GetIRI());
+            if (defaultGeometry != null)
             {
                 //Retrieve WKT/GML serialization of features
-                Dictionary<string, List<(Geometry, Geometry)>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
+                Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
 
                 //Perform spatial analysis between collected geometries
                 List<RDFResource> featuresInteraction = new List<RDFResource>();
-                foreach (KeyValuePair<string, List<(Geometry, Geometry)>> featureWithGeometry in featuresWithGeometry)
+                foreach (KeyValuePair<string, List<Geometry>> featureWithGeometry in featuresWithGeometry)
                 {
                     //Obviously exclude the given feature itself
                     if (string.Equals(featureWithGeometry.Key, featureUri.GetIRI().ToString()))
                         continue;
 
-                    foreach ((Geometry, Geometry) geometryOfFeature in featureWithGeometry.Value)
+                    foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
                     {
-                        if (defaultGeometry.Item2.Intersects(geometryOfFeature.Item2))
+                        if (EvaluateSpatialRelation(defaultGeometry, geometryOfFeature, GEOEnums.GeoSpatialRelation.Intersects))
                             featuresInteraction.Add(new RDFResource(featureWithGeometry.Key));
                     }
                 }
@@ -1203,23 +1205,23 @@ namespace OWLSharp.Extensions.GEO
             }
 
             //Analyze secondary geometries of feature
-            List<(Geometry, Geometry)> secondaryGeometries = await ontology.GetSecondaryGeometriesOfFeatureAsync(featureUri.GetIRI());
+            List<Geometry> secondaryGeometries = await ontology.GetSecondaryGeometriesOfFeatureAsync(featureUri.GetIRI());
             if (secondaryGeometries.Count > 0)
             {
                 //Retrieve WKT/GML serialization of features
-                Dictionary<string, List<(Geometry, Geometry)>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
+                Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
 
                 //Perform spatial analysis between collected geometries
                 List<RDFResource> featuresInteraction = new List<RDFResource>();
-                foreach (KeyValuePair<string, List<(Geometry, Geometry)>> featureWithGeometry in featuresWithGeometry)
+                foreach (KeyValuePair<string, List<Geometry>> featureWithGeometry in featuresWithGeometry)
                 {
                     //Obviously exclude the given feature itself
                     if (string.Equals(featureWithGeometry.Key, featureUri.GetIRI().ToString()))
                         continue;
 
-                    foreach ((Geometry, Geometry) geometryOfFeature in featureWithGeometry.Value)
+                    foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
                     {
-                        if (secondaryGeometries.Any(sg => sg.Item2.Intersects(geometryOfFeature.Item2)))
+                        if (secondaryGeometries.Any(sg => EvaluateSpatialRelation(sg, geometryOfFeature, GEOEnums.GeoSpatialRelation.Intersects)))
                             featuresInteraction.Add(new RDFResource(featureWithGeometry.Key));
                     }
                 }
@@ -1247,18 +1249,17 @@ namespace OWLSharp.Extensions.GEO
 
             //Transform feature into geometry
             Geometry wgs84Geometry = ParseAndValidateWGS84Geometry(featureTypedLiteral);
-            Geometry lazGeometry = RDFGeoConverter.GetLambertAzimuthalGeometryFromWGS84(wgs84Geometry);
 
             //Retrieve WKT/GML serialization of features
-            Dictionary<string, List<(Geometry, Geometry)>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
+            Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
 
             //Perform spatial analysis between collected geometries
             List<RDFResource> featuresIntersectedBy = new List<RDFResource>();
-            foreach (KeyValuePair<string, List<(Geometry, Geometry)>> featureWithGeometry in featuresWithGeometry)
+            foreach (KeyValuePair<string, List<Geometry>> featureWithGeometry in featuresWithGeometry)
             {
-                foreach ((Geometry, Geometry) geometryOfFeature in featureWithGeometry.Value)
+                foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
                 {
-                    if (lazGeometry.Intersects(geometryOfFeature.Item2))
+                    if (EvaluateSpatialRelation(wgs84Geometry, geometryOfFeature, GEOEnums.GeoSpatialRelation.Intersects))
                         featuresIntersectedBy.Add(new RDFResource(featureWithGeometry.Key));
                 }
             }
@@ -1469,10 +1470,16 @@ namespace OWLSharp.Extensions.GEO
         }
 
         /// <summary>
-        /// Evaluates the given pairwise topological relation between two Azimuthal-projected geometries.
+        /// Evaluates the given pairwise topological relation between two WGS84 geometries.
         /// </summary>
-        internal static bool EvaluateSpatialRelation(Geometry lazFrom, Geometry lazTo, GEOEnums.GeoSpatialRelation relation)
+        internal static bool EvaluateSpatialRelation(Geometry wgs84From, Geometry wgs84To, GEOEnums.GeoSpatialRelation relation)
         {
+            //Relate the geometries on a dynamic LAEA centered halfway between them, as the GeoSPARQL functions of RDFSharp do
+            (double centerLon, double centerLat) = RDFGeoConverter.GetDynamicLAEACenter(wgs84From, wgs84To);
+            (MathTransform forward, _) = RDFGeoConverter.CreateDynamicLAEATransforms(centerLon, centerLat);
+            Geometry lazFrom = RDFGeoConverter.ApplyTransform(wgs84From, forward);
+            Geometry lazTo = RDFGeoConverter.ApplyTransform(wgs84To, forward);
+
             switch (relation)
             {
                 case GEOEnums.GeoSpatialRelation.Equals: return lazFrom.Equals(lazTo);
@@ -1504,20 +1511,20 @@ namespace OWLSharp.Extensions.GEO
                 throw new OWLException($"Cannot check spatial relation between features because given '{nameof(toFeatureUri)}' parameter is null");
             #endregion
 
-            //Collect Azimuthal geometries of "From" feature
-            (Geometry, Geometry) defaultGeometryFrom = await ontology.GetDefaultGeometryOfFeatureAsync(fromFeatureUri.GetIRI());
-            List<(Geometry, Geometry)> geometriesFrom = await ontology.GetSecondaryGeometriesOfFeatureAsync(fromFeatureUri.GetIRI());
-            if (defaultGeometryFrom.Item1 != null && defaultGeometryFrom.Item2 != null)
+            //Collect WGS84 geometries of "From" feature
+            Geometry defaultGeometryFrom = await ontology.GetDefaultGeometryOfFeatureAsync(fromFeatureUri.GetIRI());
+            List<Geometry> geometriesFrom = await ontology.GetSecondaryGeometriesOfFeatureAsync(fromFeatureUri.GetIRI());
+            if (defaultGeometryFrom != null)
                 geometriesFrom.Insert(0, defaultGeometryFrom);
 
-            //Collect Azimuthal geometries of "To" feature
-            (Geometry, Geometry) defaultGeometryTo = await ontology.GetDefaultGeometryOfFeatureAsync(toFeatureUri.GetIRI());
-            List<(Geometry, Geometry)> geometriesTo = await ontology.GetSecondaryGeometriesOfFeatureAsync(toFeatureUri.GetIRI());
-            if (defaultGeometryTo.Item1 != null && defaultGeometryTo.Item2 != null)
+            //Collect WGS84 geometries of "To" feature
+            Geometry defaultGeometryTo = await ontology.GetDefaultGeometryOfFeatureAsync(toFeatureUri.GetIRI());
+            List<Geometry> geometriesTo = await ontology.GetSecondaryGeometriesOfFeatureAsync(toFeatureUri.GetIRI());
+            if (defaultGeometryTo != null)
                 geometriesTo.Insert(0, defaultGeometryTo);
 
             //A relation holds between the features if it holds between any of their (possibly multiple) geometries
-            return geometriesFrom.Any(fromGeom => geometriesTo.Any(toGeom => EvaluateSpatialRelation(fromGeom.Item2, toGeom.Item2, relation)));
+            return geometriesFrom.Any(fromGeom => geometriesTo.Any(toGeom => EvaluateSpatialRelation(fromGeom, toGeom, relation)));
         }
 
         /// <summary>
@@ -1537,41 +1544,41 @@ namespace OWLSharp.Extensions.GEO
                 throw new OWLException($"Cannot check spatial relation between features because given '{nameof(toFeatureLiteral)}' parameter is not a geographic typed literal");
             #endregion
 
-            //Collect Azimuthal geometries of "From" feature
-            (Geometry, Geometry) defaultGeometryFrom = await ontology.GetDefaultGeometryOfFeatureAsync(fromFeatureUri.GetIRI());
-            List<(Geometry, Geometry)> geometriesFrom = await ontology.GetSecondaryGeometriesOfFeatureAsync(fromFeatureUri.GetIRI());
-            if (defaultGeometryFrom.Item1 != null && defaultGeometryFrom.Item2 != null)
+            //Collect WGS84 geometries of "From" feature
+            Geometry defaultGeometryFrom = await ontology.GetDefaultGeometryOfFeatureAsync(fromFeatureUri.GetIRI());
+            List<Geometry> geometriesFrom = await ontology.GetSecondaryGeometriesOfFeatureAsync(fromFeatureUri.GetIRI());
+            if (defaultGeometryFrom != null)
                 geometriesFrom.Insert(0, defaultGeometryFrom);
 
-            //Transform "To" feature into Azimuthal geometry
+            //Transform "To" feature into WGS84 geometry
             Geometry wgs84GeometryTo = ParseAndValidateWGS84Geometry(toFeatureTypedLiteral);
-            Geometry lazGeometryTo = RDFGeoConverter.GetLambertAzimuthalGeometryFromWGS84(wgs84GeometryTo);
 
-            return geometriesFrom.Any(fromGeom => EvaluateSpatialRelation(fromGeom.Item2, lazGeometryTo, relation));
+            //A relation holds between the features if it holds between any geometry of the feature and the literal
+            return geometriesFrom.Any(fromGeom => EvaluateSpatialRelation(fromGeom, wgs84GeometryTo, relation));
         }
 
         /// <summary>
         /// Extracts all the GeoSPARQL features living in the A-BOX of the working ontology, eventually filtering the specified one.<br/>
-        /// It gives a dictionary having the detected features as keys and their spatial geometries as corresponding values (both WGS84 and Azimuthal).
+        /// It gives a dictionary having the detected features as keys and their WGS84 geometries as corresponding values.
         /// </summary>
-        internal static async Task<Dictionary<string,List<(Geometry wgs84Geom,Geometry lazGeom)>>> GetFeaturesWithGeometriesAsync(this OWLOntology ontology, RDFResource featureIRI=null)
+        internal static async Task<Dictionary<string,List<Geometry>>> GetFeaturesWithGeometriesAsync(this OWLOntology ontology, RDFResource featureIRI=null)
         {
-            Dictionary<string,List<(Geometry,Geometry)>> featuresWithGeometry = new Dictionary<string,List<(Geometry,Geometry)>>();
+            Dictionary<string,List<Geometry>> featuresWithGeometry = new Dictionary<string,List<Geometry>>();
 
             #region Facilities
             async Task GetGeometriesAsync(RDFResource featureIdvIRI)
             {
                 string featureIRIString = featureIdvIRI.ToString();
                 if (!featuresWithGeometry.ContainsKey(featureIRIString))
-                    featuresWithGeometry.Add(featureIRIString, new List<(Geometry wgs84Geom, Geometry lazGeom)>());
+                    featuresWithGeometry.Add(featureIRIString, new List<Geometry>());
 
                 //Analyze default geometry of the feature
-                (Geometry wgs84Geom, Geometry lazGeom) defaultGeometry = await ontology.GetDefaultGeometryOfFeatureAsync(featureIdvIRI);
-                if (defaultGeometry.wgs84Geom != null && defaultGeometry.lazGeom != null)
+                Geometry defaultGeometry = await ontology.GetDefaultGeometryOfFeatureAsync(featureIdvIRI);
+                if (defaultGeometry != null)
                     featuresWithGeometry[featureIRIString].Add(defaultGeometry);
 
                 //Analyze secondary geometries of the feature
-                List<(Geometry wgs84Geom, Geometry lazGeom)> secondaryGeometries = await ontology.GetSecondaryGeometriesOfFeatureAsync(featureIdvIRI);
+                List<Geometry> secondaryGeometries = await ontology.GetSecondaryGeometriesOfFeatureAsync(featureIdvIRI);
                 if (secondaryGeometries.Count > 0)
                     featuresWithGeometry[featureIRIString].AddRange(secondaryGeometries);
             }
@@ -1595,30 +1602,30 @@ namespace OWLSharp.Extensions.GEO
         }
 
         /// <summary>
-        /// Extracts the default geometry of the given feature, which is returned both in WGS84 and Azimuthal.
+        /// Extracts the default WGS84 geometry of the given feature.
         /// </summary>
-        internal static Task<(Geometry wgs84Geom,Geometry lazGeom)> GetDefaultGeometryOfFeatureAsync(this OWLOntology ontology, RDFResource featureUri)
+        internal static Task<Geometry> GetDefaultGeometryOfFeatureAsync(this OWLOntology ontology, RDFResource featureUri)
         {
-            List<(Geometry, Geometry)> geometries = GetGeometriesOfFeatureByProperty(ontology, featureUri, RDFVocabulary.GEOSPARQL.DEFAULT_GEOMETRY.ToEntity<OWLObjectProperty>());
-            return Task.FromResult(geometries.Count > 0 ? geometries[0] : (null, null));
+            List<Geometry> geometries = GetGeometriesOfFeatureByProperty(ontology, featureUri, RDFVocabulary.GEOSPARQL.DEFAULT_GEOMETRY.ToEntity<OWLObjectProperty>());
+            return Task.FromResult(geometries.Count > 0 ? geometries[0] : null);
         }
 
         /// <summary>
-        /// Extracts the secondary geometries of the given feature, which are returned both in WGS84 and Azimuthal.
+        /// Extracts the secondary WGS84 geometries of the given feature.
         /// </summary>
         /// <exception cref="OWLException"></exception>
-        internal static Task<List<(Geometry wgs84Geom,Geometry lazGeom)>> GetSecondaryGeometriesOfFeatureAsync(this OWLOntology ontology, RDFResource featureUri)
+        internal static Task<List<Geometry>> GetSecondaryGeometriesOfFeatureAsync(this OWLOntology ontology, RDFResource featureUri)
             => Task.FromResult(GetGeometriesOfFeatureByProperty(ontology, featureUri, RDFVocabulary.GEOSPARQL.HAS_GEOMETRY.ToEntity<OWLObjectProperty>()));
 
         /// <summary>
-        /// Extracts, via direct axiom lookup (no SWRL), the WGS84/Azimuthal geometries reachable from the given feature
+        /// Extracts, via direct axiom lookup (no SWRL), the WGS84 geometries reachable from the given feature
         /// through the given object property (geosparql:defaultGeometry or geosparql:hasGeometry), preferring WKT over
         /// GML serialization when at least one of the feature's geometries exposes a WKT literal.
         /// </summary>
         /// <exception cref="OWLException"></exception>
-        private static List<(Geometry wgs84Geom, Geometry lazGeom)> GetGeometriesOfFeatureByProperty(OWLOntology ontology, RDFResource featureUri, OWLObjectProperty geometryProperty)
+        private static List<Geometry> GetGeometriesOfFeatureByProperty(OWLOntology ontology, RDFResource featureUri, OWLObjectProperty geometryProperty)
         {
-            List<(Geometry, Geometry)> results = new List<(Geometry, Geometry)>();
+            List<Geometry> results = new List<Geometry>();
 
             //Directly select the geometry individuals reachable from the feature through the given object property
             List<OWLObjectPropertyAssertion> objPropAsns = OWLAssertionAxiomHelper.CalibrateObjectAssertions(ontology);
@@ -1647,12 +1654,7 @@ namespace OWLSharp.Extensions.GEO
                     //A geometry of the ontology passes the same WGS84 check as a literal given to a helper: its coordinates are read as longitude and latitude
                     Geometry wgs84Geometry = ParseAndValidateWGS84Geometry((RDFTypedLiteral)literalAsn.Literal.GetLiteral());
                     wgs84Geometry.UserData = geometryUri.ToString();
-
-                    //Project geometry from WGS84 to Lambert Azimuthal
-                    Geometry lazGeometry = RDFGeoConverter.GetLambertAzimuthalGeometryFromWGS84(wgs84Geometry);
-                    lazGeometry.UserData = geometryUri.ToString();
-
-                    results.Add((wgs84Geometry, lazGeometry));
+                    results.Add(wgs84Geometry);
                 }
                 catch (OWLException ex)
                 {
@@ -1730,28 +1732,28 @@ namespace OWLSharp.Extensions.GEO
             #endregion
 
             //Analyze default geometry of feature, using dynamic LAEA centered on it for accurate, uniform precision
-            (Geometry, Geometry) defaultGeometry = await ontology.GetDefaultGeometryOfFeatureAsync(featureUri);
-            if (defaultGeometry.Item1 != null && defaultGeometry.Item2 != null)
+            Geometry defaultGeometry = await ontology.GetDefaultGeometryOfFeatureAsync(featureUri);
+            if (defaultGeometry != null)
             {
-                EnsureValidNonEmptyGeometry(defaultGeometry.Item1, featureUri.ToString());
-                Point centroid = defaultGeometry.Item1.Centroid;
-                (MathTransform forward, MathTransform inverse) = CreateDynamicLAEATransforms(centroid.X, centroid.Y);
-                Geometry lazGeometry = ApplyTransform(defaultGeometry.Item1, forward);
+                EnsureValidNonEmptyGeometry(defaultGeometry, featureUri.ToString());
+                Point centroid = defaultGeometry.Centroid;
+                (MathTransform forward, MathTransform inverse) = RDFGeoConverter.CreateDynamicLAEATransforms(centroid.X, centroid.Y);
+                Geometry lazGeometry = RDFGeoConverter.ApplyTransform(defaultGeometry, forward);
                 Geometry computedGeometryAZ = AnalyzeFeature(lazGeometry);
-                Geometry computedGeometryWGS84 = ApplyTransform(computedGeometryAZ, inverse);
+                Geometry computedGeometryWGS84 = RDFGeoConverter.ApplyTransform(computedGeometryAZ, inverse);
                 return new RDFTypedLiteral(WKTWriter.Write(computedGeometryWGS84).Replace("LINEARRING", "LINESTRING"), RDFModelEnums.RDFDatatypes.GEOSPARQL_WKT);
             }
 
             //Analyze secondary geometries of feature, using dynamic LAEA centered on the first one
-            List<(Geometry, Geometry)> secondaryGeometries = await ontology.GetSecondaryGeometriesOfFeatureAsync(featureUri);
+            List<Geometry> secondaryGeometries = await ontology.GetSecondaryGeometriesOfFeatureAsync(featureUri);
             if (secondaryGeometries.Count > 0)
             {
-                EnsureValidNonEmptyGeometry(secondaryGeometries[0].Item1, featureUri.ToString());
-                Point centroid = secondaryGeometries[0].Item1.Centroid;
-                (MathTransform forward, MathTransform inverse) = CreateDynamicLAEATransforms(centroid.X, centroid.Y);
-                Geometry lazGeometry = ApplyTransform(secondaryGeometries[0].Item1, forward);
+                EnsureValidNonEmptyGeometry(secondaryGeometries[0], featureUri.ToString());
+                Point centroid = secondaryGeometries[0].Centroid;
+                (MathTransform forward, MathTransform inverse) = RDFGeoConverter.CreateDynamicLAEATransforms(centroid.X, centroid.Y);
+                Geometry lazGeometry = RDFGeoConverter.ApplyTransform(secondaryGeometries[0], forward);
                 Geometry computedGeometryAZ = AnalyzeFeature(lazGeometry);
-                Geometry computedGeometryWGS84 = ApplyTransform(computedGeometryAZ, inverse);
+                Geometry computedGeometryWGS84 = RDFGeoConverter.ApplyTransform(computedGeometryAZ, inverse);
                 return new RDFTypedLiteral(WKTWriter.Write(computedGeometryWGS84).Replace("LINEARRING", "LINESTRING"), RDFModelEnums.RDFDatatypes.GEOSPARQL_WKT);
             }
 
@@ -1798,85 +1800,11 @@ namespace OWLSharp.Extensions.GEO
 
             //Using dynamic LAEA centered on the geometry itself for accurate, uniform precision
             Point centroid = wgs84Geometry.Centroid;
-            (MathTransform forward, MathTransform inverse) = CreateDynamicLAEATransforms(centroid.X, centroid.Y);
-            Geometry lazGeometry = ApplyTransform(wgs84Geometry, forward);
+            (MathTransform forward, MathTransform inverse) = RDFGeoConverter.CreateDynamicLAEATransforms(centroid.X, centroid.Y);
+            Geometry lazGeometry = RDFGeoConverter.ApplyTransform(wgs84Geometry, forward);
             Geometry computedGeometryAZ = AnalyzeFeature(lazGeometry);
-            Geometry computedGeometryWGS84 = ApplyTransform(computedGeometryAZ, inverse);
+            Geometry computedGeometryWGS84 = RDFGeoConverter.ApplyTransform(computedGeometryAZ, inverse);
             return Task.FromResult(new RDFTypedLiteral(WKTWriter.Write(computedGeometryWGS84).Replace("LINEARRING", "LINESTRING"), RDFModelEnums.RDFDatatypes.GEOSPARQL_WKT));
-        }
-
-        /* DYNAMIC LAEA PROJECTION */
-
-        private static readonly CoordinateSystemFactory CSFactory = new CoordinateSystemFactory();
-        private static readonly CoordinateTransformationFactory CTFactory = new CoordinateTransformationFactory();
-
-        /// <summary>
-        /// Creates forward (WGS84->LAEA) and inverse (LAEA->WGS84) transforms centered on the given WGS84 point.
-        /// </summary>
-        private static (MathTransform forward, MathTransform inverse) CreateDynamicLAEATransforms(double centerLon, double centerLat)
-        {
-            List<ProjectionParameter> parameters = new List<ProjectionParameter>
-            {
-                new ProjectionParameter("latitude_of_center", centerLat),
-                new ProjectionParameter("longitude_of_center", centerLon),
-                new ProjectionParameter("false_easting", 0),
-                new ProjectionParameter("false_northing", 0)
-            };
-            IProjection projection = CSFactory.CreateProjection("DynLAEA", "Lambert_Azimuthal_Equal_Area", parameters);
-            ProjectedCoordinateSystem projCS = CSFactory.CreateProjectedCoordinateSystem(
-                "DynLAEA", GeographicCoordinateSystem.WGS84, projection,
-                LinearUnit.Metre,
-                new AxisInfo("E", AxisOrientationEnum.East),
-                new AxisInfo("N", AxisOrientationEnum.North));
-            MathTransform forward = CTFactory.CreateFromCoordinateSystems(GeographicCoordinateSystem.WGS84, projCS).MathTransform;
-            MathTransform inverse = CTFactory.CreateFromCoordinateSystems(projCS, GeographicCoordinateSystem.WGS84).MathTransform;
-            return (forward, inverse);
-        }
-
-        /// <summary>
-        /// Applies the given math transform to a copy of the geometry, returning the projected result.
-        /// </summary>
-        private static Geometry ApplyTransform(Geometry geometry, MathTransform transform)
-        {
-            Geometry result = geometry.Copy();
-            result.Apply(new ProjectionCoordinateFilter(transform));
-            result.GeometryChanged();
-            return result;
-        }
-
-        /// <summary>
-        /// Projects a WGS84 geometry to a dynamic LAEA centered on its own centroid, for accurate metric operations.
-        /// </summary>
-        private static Geometry ProjectToDynamicLAEA(Geometry wgs84Geometry)
-        {
-            Point centroid = wgs84Geometry.Centroid;
-            (MathTransform forward, _) = CreateDynamicLAEATransforms(centroid.X, centroid.Y);
-            return ApplyTransform(wgs84Geometry, forward);
-        }
-
-        /// <summary>
-        /// Projects WGS84 geometries to a shared dynamic LAEA centered on the first geometry's centroid.
-        /// </summary>
-        private static (Geometry lazA, Geometry lazB) ProjectToDynamicLAEA(Geometry wgs84A, Geometry wgs84B)
-        {
-            Point centroid = wgs84A.Centroid;
-            (MathTransform forward, _) = CreateDynamicLAEATransforms(centroid.X, centroid.Y);
-            return (ApplyTransform(wgs84A, forward), ApplyTransform(wgs84B, forward));
-        }
-
-        private sealed class ProjectionCoordinateFilter : ICoordinateFilter
-        {
-            private readonly MathTransform _transform;
-
-            internal ProjectionCoordinateFilter(MathTransform transform)
-                => _transform = transform;
-
-            public void Filter(Coordinate coord)
-            {
-                var (x, y) = _transform.Transform(coord.X, coord.Y);
-                coord.X = Math.Round(x, 8);
-                coord.Y = Math.Round(y, 8);
-            }
         }
 
         //The embedded T-BOX is parsed once per process, since the copies never change. GeoSPARQL and Simple Features are read
