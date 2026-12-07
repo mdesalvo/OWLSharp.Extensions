@@ -25,12 +25,13 @@ lede: The SKOS validator reads the concepts of an ontology and reports the ones 
 | `RelatedConceptAnalysis` | is related (`skos:related`, `skos:relatedMatch`) to a concept it is also broader, narrower or mapped to | S27 |
 | `CloseOrExactMatchConceptAnalysis` | is a close or exact match of a concept it is also related to, or an exact match of one it has a broad or narrow match with | S46 |
 
-The cycle check looks for 2 concepts broader than each other: a longer loop, A over B over C over A, is not reported. The rules read the assertions of the ontology as they are, with no reasoning first: a clash that only a reasoner would bring out stays hidden.
+The cycle check looks for 2 concepts broader than each other: a longer loop, A over B over C over A, is not reported. The rules read the assertions of the ontology as they are, with no reasoning first: a clash that only a reasoner would bring out stays hidden, unless the reasoner of OWLSharp runs before them, as [a loop of 3 styles](#a-loop-of-3-styles) shows.
 
 ```csharp
 using OWLSharp;
 using OWLSharp.Ontology;
 using OWLSharp.Validator;
+using OWLSharp.Reasoner;
 using OWLSharp.Extensions.SKOS;
 using RDFSharp.Model;
 
@@ -158,3 +159,37 @@ Console.WriteLine($"{issues.Count} issues");
 </div>
 
 Each helper wrote 2 assertions, the link and its inverse or symmetric half, so each fix removes 2. The styles of 2026 can now be mapped onto *Guida ai Calici*, as [Mappings and collections]({{ '/skos/mappings/' | relative_url }}) did with those of 2025.
+
+## A loop of 3 styles
+
+Before the mapping *WineScope* sends one more style for fortified wines and files it between the 2 it had: the sweet wines under the fortified ones, the fortified ones under the dessert wines. The dessert wines are still under the sweet ones, so the 3 styles go round in a loop, which the cycle check, looking at 2 concepts at a time, does not see. The reasoner of OWLSharp does: it turns the plain links into chains of `skos:broaderTransitive` (S22, S24); on a loop every style ends up above the other 2.
+
+```csharp
+OWLNamedIndividual fortifiedWines = new RDFResource(ws + "fortified").ToEntity<OWLNamedIndividual>();
+
+vallerosa.DeclareConcept(fortifiedWines, new[] { new OWLLiteral(new RDFPlainLiteral("Fortified wines", "en")) }, styles);
+vallerosa.DeclareBroaderConcept(sweetWines, fortifiedWines);
+vallerosa.DeclareBroaderConcept(fortifiedWines, dessertWines);
+
+issues = await SKOSValidator.Default.ApplyToOntologyAsync(vallerosa);
+Console.WriteLine($"{issues.Count} issues");
+
+await OWLReasoner.Default.ApplyToOntologyAsync(vallerosa);
+
+issues = await SKOSValidator.Default.ApplyToOntologyAsync(vallerosa);
+foreach (IGrouping<string, OWLIssue> rule in issues.GroupBy(issue => issue.RuleName))
+    Console.WriteLine($"{rule.Key}: {rule.Count()}");
+```
+
+<div class="result" markdown="1">
+
+```
+0 issues
+BroaderConceptAnalysis: 6
+NarrowerConceptAnalysis: 6
+HierarchyCycleAnalysis: 12
+```
+
+</div>
+
+Without the reasoner the loop passes. With it each of the 3 styles is above and below the other 2: the cycle check reports every pair in both directions, on `skos:broaderTransitive` and on `skos:narrowerTransitive`; the hierarchy checks report the same pairs as broader and narrower at once. The office runs the reasoner before the validator on every edition that comes from outside: with one pass more no loop goes unseen, however long it is.

@@ -72,6 +72,7 @@ ObjectPropertyAssertion( vr:style vrd:riserva-2019 vrd:style-riserva )
 ```csharp
 using OWLSharp;
 using OWLSharp.Ontology;
+using OWLSharp.Reasoner;
 using OWLSharp.Extensions.SKOS;
 using RDFSharp.Model;
 
@@ -129,7 +130,7 @@ The still wines have 3 styles under them. The Reserve is a red and, as far as th
 
 ## Every wine of a wall
 
-The shop assistant wants every wine of the still wines wall, whatever the shelf. There are 2 ways. The first walks down the styles, one `GetNarrowerConcepts` per style, then takes the wines filed under any of them:
+The shop assistant wants every wine of the still wines wall, whatever the shelf. There are 2 ways; a third comes at [closing time](#the-whole-chain-at-closing-time). The first walks down the styles, one `GetNarrowerConcepts` per style, then takes the wines filed under any of them:
 
 ```csharp
 List<OWLNamedIndividual> AllNarrower(OWLNamedIndividual concept)
@@ -252,3 +253,25 @@ vrd:colorino, vrd:sangiovese, vrd:canaiolo
 </div>
 
 Related is not transitive: Colorino goes with Sangiovese and Sangiovese with Canaiolo, but the wine list says nothing about Colorino and Canaiolo together.
+
+## The whole chain, at closing time
+
+The shop assistant still walks the still wines wall shelf by shelf, since its links are plain. There is a way that leaves them as the office typed them. SKOS makes `skos:broader` a sub-property of `skos:broaderTransitive` (S22) and `skos:broaderTransitive` transitive (S24): the T-BOX that `InitializeSKOSAsync` adds holds both axioms, so the reasoner of OWLSharp writes the whole chain down from the plain links and merges it into the ontology. At closing time the office runs it:
+
+```csharp
+await OWLReasoner.Default.ApplyToOntologyAsync(vallerosa);
+
+Console.WriteLine(string.Join(", ", vallerosa.GetNarrowerConcepts(stillWines).Select(concept => Short(concept.GetIRI()))));
+Console.WriteLine(vallerosa.CheckHasBroaderConcept(reserve, stillWines));
+```
+
+<div class="result" markdown="1">
+
+```
+vrd:style-red, vrd:style-white, vrd:style-rose, vrd:style-riserva
+True
+```
+
+</div>
+
+The Reserve is now a still wine, though nobody filed it with a transitive link: the reasoner wrote `skos:broaderTransitive` from the Reserve to the still wines and `skos:narrowerTransitive` back; `GetNarrowerConcepts` follows them as it follows those the office declares. With the reasoner the 2 walls answer alike, however each style was filed. The deduced links are marked as inferences, so `ToFileAsync` leaves them out when asked to write no inferences: the file keeps the links the office typed.
