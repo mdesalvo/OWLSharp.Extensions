@@ -469,10 +469,13 @@ namespace OWLSharp.Extensions.SKOS
                 List<OWLObjectPropertyAssertion> skosHasTopConceptAsns = OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, new OWLObjectProperty(RDFVocabulary.SKOS.HAS_TOP_CONCEPT));
                 List<OWLObjectPropertyAssertion> skosTopConceptOfAsns = OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, new OWLObjectProperty(RDFVocabulary.SKOS.TOP_CONCEPT_OF));
 
-                //skos:inScheme
+                //The concepts of the ontology are worked out once for the whole query, instead of once per assertion of skos:inScheme
+                HashSet<long> conceptIDs = new HashSet<long>(ontology.GetIndividualsOf(skosConcept).Select(concept => concept.GetIRI().PatternMemberID));
+
+                //skos:inScheme gathers concepts and collections alike: the scheme is checked first, then the asserted type tells the concepts apart
                 conceptsInScheme.AddRange(
-                    skosInSchemeAsns.Where(asn => ontology.CheckIsIndividualOf(skosConcept, asn.SourceIndividualExpression)
-                                                    && asn.TargetIndividualExpression.GetIRI().Equals(skosConceptSchemeIRI))
+                    skosInSchemeAsns.Where(asn => asn.TargetIndividualExpression.GetIRI().Equals(skosConceptSchemeIRI)
+                                                    && conceptIDs.Contains(asn.SourceIndividualExpression.GetIRI().PatternMemberID))
                                     .Select(skosInSchemeAsn => skosInSchemeAsn.SourceIndividualExpression.GetIRI()));
 
                 //skos:hasTopConcept
@@ -510,11 +513,15 @@ namespace OWLSharp.Extensions.SKOS
                 List<OWLObjectPropertyAssertion> objPropAsns = OWLAssertionAxiomHelper.CalibrateObjectAssertions(ontology);
                 List<OWLObjectPropertyAssertion> skosInSchemeAsns = OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME));
 
-                //skos:inScheme
+                //The collections of the ontology, ordered ones included, are worked out once for the whole query, instead of twice per assertion of skos:inScheme
+                HashSet<long> collectionIDs = new HashSet<long>(ontology.GetIndividualsOf(skosCollection)
+                                                                        .Concat(ontology.GetIndividualsOf(skosOrderedCollection))
+                                                                        .Select(collection => collection.GetIRI().PatternMemberID));
+
+                //skos:inScheme gathers concepts and collections alike: the scheme is checked first, then the asserted type tells the collections apart
                 collectionsInScheme.AddRange(
-                    skosInSchemeAsns.Where(asn => (ontology.CheckIsIndividualOf(skosCollection, asn.SourceIndividualExpression)
-                                                   || ontology.CheckIsIndividualOf(skosOrderedCollection, asn.SourceIndividualExpression))
-                                                  && asn.TargetIndividualExpression.GetIRI().Equals(skosConceptSchemeIRI))
+                    skosInSchemeAsns.Where(asn => asn.TargetIndividualExpression.GetIRI().Equals(skosConceptSchemeIRI)
+                                                    && collectionIDs.Contains(asn.SourceIndividualExpression.GetIRI().PatternMemberID))
                                     .Select(skosInSchemeAsn => skosInSchemeAsn.SourceIndividualExpression.GetIRI()));
             }
 
