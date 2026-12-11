@@ -18,7 +18,7 @@ public static Task<bool> CheckContainsAsync(OWLOntology ontology, OWLNamedIndivi
 public static Task<bool> CheckContainsAsync(OWLOntology ontology, OWLNamedIndividual fromFeatureUri, OWLLiteral toFeatureLiteral)
 ```
 
-Each one is true when the relation holds between any geometry of the first feature and any geometry of the second, false otherwise, false too when either has no geometry; a null argument throws an `OWLException`. The relations are those of Simple Features, the ones the `geof:sf...` functions of GeoSPARQL compute; the table at the end of this page lists them all.
+Each one is true when the relation holds between the default geometries of the 2 features (the first other geometry of a feature with no default), false otherwise, false too when either has no geometry; a null argument throws an `OWLException`. The relations are those of Simple Features, the ones the `geof:sf...` functions of GeoSPARQL compute; the table at the end of this page lists them all.
 
 ```csharp
 using OWLSharp;
@@ -66,7 +66,7 @@ North Hill, as in the RDFSharp manual.
 | `GetFeaturesOverlappedByAsync` | overlaps: 2 shapes of the same kind share part of their inside, each with a part of its own |
 | `GetFeaturesIntersectedByAsync` | intersects: they have at least one point in common, edges included |
 
-The search starts from the default geometry of the feature or, when it has none, from all its other geometries. It compares it with every geometry of every feature, the feature itself left out; it lists each feature once. The answer is null when the feature has no geometry. The features searched are the individuals of `geo:Feature`, asserted as such or through a subclass.
+The search starts from the default geometry of the feature or, when it has none, from its first other geometry. It compares it with the default geometry of every other feature (its first other one when it has none): the list answers as the checks of the previous section do, one answer per feature. The answer is null when the feature has no geometry. The features searched are the individuals of `geo:Feature`, asserted as such or through a subclass.
 
 ```csharp
 foreach (OWLNamedIndividual subzone in subzones)

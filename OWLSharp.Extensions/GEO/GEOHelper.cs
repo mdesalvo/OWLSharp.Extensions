@@ -783,59 +783,8 @@ namespace OWLSharp.Extensions.GEO
                 throw new OWLException($"Cannot get features interaction because given '{nameof(featureUri)}' parameter is null");
             #endregion
 
-            GEOGeometryReader geometryReader = new GEOGeometryReader(ontology);
-
-            //Analyze default geometry of feature
-            Geometry defaultGeometry = geometryReader.GetDefaultGeometry(featureUri.GetIRI());
-            if (defaultGeometry != null)
-            {
-                //Retrieve WKT/GML serialization of features
-                Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
-
-                //Perform spatial analysis between collected geometries
-                List<RDFResource> featuresInteraction = new List<RDFResource>();
-                foreach (KeyValuePair<string, List<Geometry>> featureWithGeometry in featuresWithGeometry)
-                {
-                    //Obviously exclude the given feature itself
-                    if (string.Equals(featureWithGeometry.Key, featureUri.GetIRI().ToString()))
-                        continue;
-
-                    foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
-                    {
-                        if (EvaluateSpatialRelation(defaultGeometry, geometryOfFeature, GEOEnums.GeoSpatialRelation.Crosses))
-                            featuresInteraction.Add(new RDFResource(featureWithGeometry.Key));
-                    }
-                }
-
-                return RDFQueryUtilities.RemoveDuplicates(featuresInteraction).Select(r => new OWLNamedIndividual(r)).ToList();
-            }
-
-            //Analyze secondary geometries of feature
-            List<Geometry> secondaryGeometries = geometryReader.GetSecondaryGeometries(featureUri.GetIRI());
-            if (secondaryGeometries.Count > 0)
-            {
-                //Retrieve WKT/GML serialization of features
-                Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
-
-                //Perform spatial analysis between collected geometries
-                List<RDFResource> featuresInteraction = new List<RDFResource>();
-                foreach (KeyValuePair<string, List<Geometry>> featureWithGeometry in featuresWithGeometry)
-                {
-                    //Obviously exclude the given feature itself
-                    if (string.Equals(featureWithGeometry.Key, featureUri.GetIRI().ToString()))
-                        continue;
-
-                    foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
-                    {
-                        if (secondaryGeometries.Any(sg => EvaluateSpatialRelation(sg, geometryOfFeature, GEOEnums.GeoSpatialRelation.Crosses)))
-                            featuresInteraction.Add(new RDFResource(featureWithGeometry.Key));
-                    }
-                }
-
-                return RDFQueryUtilities.RemoveDuplicates(featuresInteraction).Select(r => new OWLNamedIndividual(r)).ToList();
-            }
-
-            return null;
+            //The feature is related through its own geometry to the geometry of every other feature
+            return await GetFeaturesRelatedToFeatureAsync(ontology, featureUri, GEOEnums.GeoSpatialRelation.Crosses);
         }
 
         /// <summary>
@@ -853,24 +802,8 @@ namespace OWLSharp.Extensions.GEO
                 throw new OWLException($"Cannot get features interaction because given '{nameof(featureLiteral)}' parameter is not a geographic typed literal");
             #endregion
 
-            //Transform feature into geometry
-            Geometry wgs84Geometry = ParseAndValidateWGS84Geometry(featureTypedLiteral);
-
-            //Retrieve WKT/GML serialization of features
-            Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
-
-            //Perform spatial analysis between collected geometries
-            List<RDFResource> featuresDirectionOf = new List<RDFResource>();
-            foreach (KeyValuePair<string, List<Geometry>> featureWithGeometry in featuresWithGeometry)
-            {
-                foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
-                {
-                    if (EvaluateSpatialRelation(wgs84Geometry, geometryOfFeature, GEOEnums.GeoSpatialRelation.Crosses))
-                        featuresDirectionOf.Add(new RDFResource(featureWithGeometry.Key));
-                }
-            }
-
-            return RDFQueryUtilities.RemoveDuplicates(featuresDirectionOf).Select(r => new OWLNamedIndividual(r)).ToList();
+            //The literal is related to the geometry of every feature of the ontology
+            return await GetFeaturesRelatedToGeometryAsync(ontology, ParseAndValidateWGS84Geometry(featureTypedLiteral), GEOEnums.GeoSpatialRelation.Crosses);
         }
 
         /// <summary>
@@ -886,59 +819,8 @@ namespace OWLSharp.Extensions.GEO
                 throw new OWLException($"Cannot get features interaction because given '{nameof(featureUri)}' parameter is null");
             #endregion
 
-            GEOGeometryReader geometryReader = new GEOGeometryReader(ontology);
-
-            //Analyze default geometry of feature
-            Geometry defaultGeometry = geometryReader.GetDefaultGeometry(featureUri.GetIRI());
-            if (defaultGeometry != null)
-            {
-                //Retrieve WKT/GML serialization of features
-                Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
-
-                //Perform spatial analysis between collected geometries
-                List<RDFResource> featuresInteraction = new List<RDFResource>();
-                foreach (KeyValuePair<string, List<Geometry>> featureWithGeometry in featuresWithGeometry)
-                {
-                    //Obviously exclude the given feature itself
-                    if (string.Equals(featureWithGeometry.Key, featureUri.GetIRI().ToString()))
-                        continue;
-
-                    foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
-                    {
-                        if (EvaluateSpatialRelation(defaultGeometry, geometryOfFeature, GEOEnums.GeoSpatialRelation.Touches))
-                            featuresInteraction.Add(new RDFResource(featureWithGeometry.Key));
-                    }
-                }
-
-                return RDFQueryUtilities.RemoveDuplicates(featuresInteraction).Select(r => new OWLNamedIndividual(r)).ToList();
-            }
-
-            //Analyze secondary geometries of feature
-            List<Geometry> secondaryGeometries = geometryReader.GetSecondaryGeometries(featureUri.GetIRI());
-            if (secondaryGeometries.Count > 0)
-            {
-                //Retrieve WKT/GML serialization of features
-                Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
-
-                //Perform spatial analysis between collected geometries
-                List<RDFResource> featuresInteraction = new List<RDFResource>();
-                foreach (KeyValuePair<string, List<Geometry>> featureWithGeometry in featuresWithGeometry)
-                {
-                    //Obviously exclude the given feature itself
-                    if (string.Equals(featureWithGeometry.Key, featureUri.GetIRI().ToString()))
-                        continue;
-
-                    foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
-                    {
-                        if (secondaryGeometries.Any(sg => EvaluateSpatialRelation(sg, geometryOfFeature, GEOEnums.GeoSpatialRelation.Touches)))
-                            featuresInteraction.Add(new RDFResource(featureWithGeometry.Key));
-                    }
-                }
-
-                return RDFQueryUtilities.RemoveDuplicates(featuresInteraction).Select(r => new OWLNamedIndividual(r)).ToList();
-            }
-
-            return null;
+            //The feature is related through its own geometry to the geometry of every other feature
+            return await GetFeaturesRelatedToFeatureAsync(ontology, featureUri, GEOEnums.GeoSpatialRelation.Touches);
         }
 
         /// <summary>
@@ -956,24 +838,8 @@ namespace OWLSharp.Extensions.GEO
                 throw new OWLException($"Cannot get features interaction because given '{nameof(featureLiteral)}' parameter is not a geographic typed literal");
             #endregion
 
-            //Transform feature into geometry
-            Geometry wgs84Geometry = ParseAndValidateWGS84Geometry(featureTypedLiteral);
-
-            //Retrieve WKT/GML serialization of features
-            Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
-
-            //Perform spatial analysis between collected geometries
-            List<RDFResource> featuresDirectionOf = new List<RDFResource>();
-            foreach (KeyValuePair<string, List<Geometry>> featureWithGeometry in featuresWithGeometry)
-            {
-                foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
-                {
-                    if (EvaluateSpatialRelation(wgs84Geometry, geometryOfFeature, GEOEnums.GeoSpatialRelation.Touches))
-                        featuresDirectionOf.Add(new RDFResource(featureWithGeometry.Key));
-                }
-            }
-
-            return RDFQueryUtilities.RemoveDuplicates(featuresDirectionOf).Select(r => new OWLNamedIndividual(r)).ToList();
+            //The literal is related to the geometry of every feature of the ontology
+            return await GetFeaturesRelatedToGeometryAsync(ontology, ParseAndValidateWGS84Geometry(featureTypedLiteral), GEOEnums.GeoSpatialRelation.Touches);
         }
 
         /// <summary>
@@ -989,59 +855,8 @@ namespace OWLSharp.Extensions.GEO
                 throw new OWLException($"Cannot get features interaction because given '{nameof(featureUri)}' parameter is null");
             #endregion
 
-            GEOGeometryReader geometryReader = new GEOGeometryReader(ontology);
-
-            //Analyze default geometry of feature
-            Geometry defaultGeometry = geometryReader.GetDefaultGeometry(featureUri.GetIRI());
-            if (defaultGeometry != null)
-            {
-                //Retrieve WKT/GML serialization of features
-                Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
-
-                //Perform spatial analysis between collected geometries
-                List<RDFResource> featuresInteraction = new List<RDFResource>();
-                foreach (KeyValuePair<string, List<Geometry>> featureWithGeometry in featuresWithGeometry)
-                {
-                    //Obviously exclude the given feature itself
-                    if (string.Equals(featureWithGeometry.Key, featureUri.GetIRI().ToString()))
-                        continue;
-
-                    foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
-                    {
-                        if (EvaluateSpatialRelation(defaultGeometry, geometryOfFeature, GEOEnums.GeoSpatialRelation.Overlaps))
-                            featuresInteraction.Add(new RDFResource(featureWithGeometry.Key));
-                    }
-                }
-
-                return RDFQueryUtilities.RemoveDuplicates(featuresInteraction).Select(r => new OWLNamedIndividual(r)).ToList();
-            }
-
-            //Analyze secondary geometries of feature
-            List<Geometry> secondaryGeometries = geometryReader.GetSecondaryGeometries(featureUri.GetIRI());
-            if (secondaryGeometries.Count > 0)
-            {
-                //Retrieve WKT/GML serialization of features
-                Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
-
-                //Perform spatial analysis between collected geometries
-                List<RDFResource> featuresInteraction = new List<RDFResource>();
-                foreach (KeyValuePair<string, List<Geometry>> featureWithGeometry in featuresWithGeometry)
-                {
-                    //Obviously exclude the given feature itself
-                    if (string.Equals(featureWithGeometry.Key, featureUri.GetIRI().ToString()))
-                        continue;
-
-                    foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
-                    {
-                        if (secondaryGeometries.Any(sg => EvaluateSpatialRelation(sg, geometryOfFeature, GEOEnums.GeoSpatialRelation.Overlaps)))
-                            featuresInteraction.Add(new RDFResource(featureWithGeometry.Key));
-                    }
-                }
-
-                return RDFQueryUtilities.RemoveDuplicates(featuresInteraction).Select(r => new OWLNamedIndividual(r)).ToList();
-            }
-
-            return null;
+            //The feature is related through its own geometry to the geometry of every other feature
+            return await GetFeaturesRelatedToFeatureAsync(ontology, featureUri, GEOEnums.GeoSpatialRelation.Overlaps);
         }
 
         /// <summary>
@@ -1059,24 +874,8 @@ namespace OWLSharp.Extensions.GEO
                 throw new OWLException($"Cannot get features interaction because given '{nameof(featureLiteral)}' parameter is not a geographic typed literal");
             #endregion
 
-            //Transform feature into geometry
-            Geometry wgs84Geometry = ParseAndValidateWGS84Geometry(featureTypedLiteral);
-
-            //Retrieve WKT/GML serialization of features
-            Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
-
-            //Perform spatial analysis between collected geometries
-            List<RDFResource> featuresDirectionOf = new List<RDFResource>();
-            foreach (KeyValuePair<string, List<Geometry>> featureWithGeometry in featuresWithGeometry)
-            {
-                foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
-                {
-                    if (EvaluateSpatialRelation(wgs84Geometry, geometryOfFeature, GEOEnums.GeoSpatialRelation.Overlaps))
-                        featuresDirectionOf.Add(new RDFResource(featureWithGeometry.Key));
-                }
-            }
-
-            return RDFQueryUtilities.RemoveDuplicates(featuresDirectionOf).Select(r => new OWLNamedIndividual(r)).ToList();
+            //The literal is related to the geometry of every feature of the ontology
+            return await GetFeaturesRelatedToGeometryAsync(ontology, ParseAndValidateWGS84Geometry(featureTypedLiteral), GEOEnums.GeoSpatialRelation.Overlaps);
         }
 
         /// <summary>
@@ -1092,59 +891,8 @@ namespace OWLSharp.Extensions.GEO
                 throw new OWLException($"Cannot get features interaction because given '{nameof(featureUri)}' parameter is null");
             #endregion
 
-            GEOGeometryReader geometryReader = new GEOGeometryReader(ontology);
-
-            //Analyze default geometry of feature
-            Geometry defaultGeometry = geometryReader.GetDefaultGeometry(featureUri.GetIRI());
-            if (defaultGeometry != null)
-            {
-                //Retrieve WKT/GML serialization of features
-                Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
-
-                //Perform spatial analysis between collected geometries
-                List<RDFResource> featuresInteraction = new List<RDFResource>();
-                foreach (KeyValuePair<string, List<Geometry>> featureWithGeometry in featuresWithGeometry)
-                {
-                    //Obviously exclude the given feature itself
-                    if (string.Equals(featureWithGeometry.Key, featureUri.GetIRI().ToString()))
-                        continue;
-
-                    foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
-                    {
-                        if (EvaluateSpatialRelation(defaultGeometry, geometryOfFeature, GEOEnums.GeoSpatialRelation.Contains))
-                            featuresInteraction.Add(new RDFResource(featureWithGeometry.Key));
-                    }
-                }
-
-                return RDFQueryUtilities.RemoveDuplicates(featuresInteraction).Select(r => new OWLNamedIndividual(r)).ToList();
-            }
-
-            //Analyze secondary geometries of feature
-            List<Geometry> secondaryGeometries = geometryReader.GetSecondaryGeometries(featureUri.GetIRI());
-            if (secondaryGeometries.Count > 0)
-            {
-                //Retrieve WKT/GML serialization of features
-                Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
-
-                //Perform spatial analysis between collected geometries
-                List<RDFResource> featuresInteraction = new List<RDFResource>();
-                foreach (KeyValuePair<string, List<Geometry>> featureWithGeometry in featuresWithGeometry)
-                {
-                    //Obviously exclude the given feature itself
-                    if (string.Equals(featureWithGeometry.Key, featureUri.GetIRI().ToString()))
-                        continue;
-
-                    foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
-                        if (secondaryGeometries.Any(sg => EvaluateSpatialRelation(sg, geometryOfFeature, GEOEnums.GeoSpatialRelation.Contains)))
-                        {
-                            featuresInteraction.Add(new RDFResource(featureWithGeometry.Key));
-                        }
-                }
-
-                return RDFQueryUtilities.RemoveDuplicates(featuresInteraction).Select(r => new OWLNamedIndividual(r)).ToList();
-            }
-
-            return null;
+            //The feature is related through its own geometry to the geometry of every other feature
+            return await GetFeaturesRelatedToFeatureAsync(ontology, featureUri, GEOEnums.GeoSpatialRelation.Contains);
         }
 
         /// <summary>
@@ -1162,24 +910,8 @@ namespace OWLSharp.Extensions.GEO
                 throw new OWLException($"Cannot get features interaction because given '{nameof(featureLiteral)}' parameter is not a geographic typed literal");
             #endregion
 
-            //Transform feature into geometry
-            Geometry wgs84Geometry = ParseAndValidateWGS84Geometry(featureTypedLiteral);
-
-            //Retrieve WKT/GML serialization of features
-            Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
-
-            //Perform spatial analysis between collected geometries
-            List<RDFResource> featuresDirectionOf = new List<RDFResource>();
-            foreach (KeyValuePair<string, List<Geometry>> featureWithGeometry in featuresWithGeometry)
-            {
-                foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
-                {
-                    if (EvaluateSpatialRelation(wgs84Geometry, geometryOfFeature, GEOEnums.GeoSpatialRelation.Contains))
-                        featuresDirectionOf.Add(new RDFResource(featureWithGeometry.Key));
-                }
-            }
-
-            return RDFQueryUtilities.RemoveDuplicates(featuresDirectionOf).Select(r => new OWLNamedIndividual(r)).ToList();
+            //The literal is related to the geometry of every feature of the ontology
+            return await GetFeaturesRelatedToGeometryAsync(ontology, ParseAndValidateWGS84Geometry(featureTypedLiteral), GEOEnums.GeoSpatialRelation.Contains);
         }
 
         /// <summary>
@@ -1195,59 +927,8 @@ namespace OWLSharp.Extensions.GEO
                 throw new OWLException($"Cannot get features interaction because given '{nameof(featureUri)}' parameter is null");
             #endregion
 
-            GEOGeometryReader geometryReader = new GEOGeometryReader(ontology);
-
-            //Analyze default geometry of feature
-            Geometry defaultGeometry = geometryReader.GetDefaultGeometry(featureUri.GetIRI());
-            if (defaultGeometry != null)
-            {
-                //Retrieve WKT/GML serialization of features
-                Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
-
-                //Perform spatial analysis between collected geometries
-                List<RDFResource> featuresInteraction = new List<RDFResource>();
-                foreach (KeyValuePair<string, List<Geometry>> featureWithGeometry in featuresWithGeometry)
-                {
-                    //Obviously exclude the given feature itself
-                    if (string.Equals(featureWithGeometry.Key, featureUri.GetIRI().ToString()))
-                        continue;
-
-                    foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
-                    {
-                        if (EvaluateSpatialRelation(defaultGeometry, geometryOfFeature, GEOEnums.GeoSpatialRelation.Intersects))
-                            featuresInteraction.Add(new RDFResource(featureWithGeometry.Key));
-                    }
-                }
-
-                return RDFQueryUtilities.RemoveDuplicates(featuresInteraction).Select(r => new OWLNamedIndividual(r)).ToList();
-            }
-
-            //Analyze secondary geometries of feature
-            List<Geometry> secondaryGeometries = geometryReader.GetSecondaryGeometries(featureUri.GetIRI());
-            if (secondaryGeometries.Count > 0)
-            {
-                //Retrieve WKT/GML serialization of features
-                Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
-
-                //Perform spatial analysis between collected geometries
-                List<RDFResource> featuresInteraction = new List<RDFResource>();
-                foreach (KeyValuePair<string, List<Geometry>> featureWithGeometry in featuresWithGeometry)
-                {
-                    //Obviously exclude the given feature itself
-                    if (string.Equals(featureWithGeometry.Key, featureUri.GetIRI().ToString()))
-                        continue;
-
-                    foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
-                    {
-                        if (secondaryGeometries.Any(sg => EvaluateSpatialRelation(sg, geometryOfFeature, GEOEnums.GeoSpatialRelation.Intersects)))
-                            featuresInteraction.Add(new RDFResource(featureWithGeometry.Key));
-                    }
-                }
-
-                return RDFQueryUtilities.RemoveDuplicates(featuresInteraction).Select(r => new OWLNamedIndividual(r)).ToList();
-            }
-
-            return null;
+            //The feature is related through its own geometry to the geometry of every other feature
+            return await GetFeaturesRelatedToFeatureAsync(ontology, featureUri, GEOEnums.GeoSpatialRelation.Intersects);
         }
 
         /// <summary>
@@ -1265,24 +946,8 @@ namespace OWLSharp.Extensions.GEO
                 throw new OWLException($"Cannot get features interaction because given '{nameof(featureLiteral)}' parameter is not a geographic typed literal");
             #endregion
 
-            //Transform feature into geometry
-            Geometry wgs84Geometry = ParseAndValidateWGS84Geometry(featureTypedLiteral);
-
-            //Retrieve WKT/GML serialization of features
-            Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
-
-            //Perform spatial analysis between collected geometries
-            List<RDFResource> featuresIntersectedBy = new List<RDFResource>();
-            foreach (KeyValuePair<string, List<Geometry>> featureWithGeometry in featuresWithGeometry)
-            {
-                foreach (Geometry geometryOfFeature in featureWithGeometry.Value)
-                {
-                    if (EvaluateSpatialRelation(wgs84Geometry, geometryOfFeature, GEOEnums.GeoSpatialRelation.Intersects))
-                        featuresIntersectedBy.Add(new RDFResource(featureWithGeometry.Key));
-                }
-            }
-
-            return RDFQueryUtilities.RemoveDuplicates(featuresIntersectedBy).Select(r => new OWLNamedIndividual(r)).ToList();
+            //The literal is related to the geometry of every feature of the ontology
+            return await GetFeaturesRelatedToGeometryAsync(ontology, ParseAndValidateWGS84Geometry(featureTypedLiteral), GEOEnums.GeoSpatialRelation.Intersects);
         }
         #endregion
 
@@ -1488,6 +1153,40 @@ namespace OWLSharp.Extensions.GEO
         }
 
         /// <summary>
+        /// Gives the features standing in the given relation with the given feature, each one through its own geometry: null when the feature has no geometry.
+        /// </summary>
+        /// <exception cref="OWLException"></exception>
+        private static async Task<List<OWLNamedIndividual>> GetFeaturesRelatedToFeatureAsync(OWLOntology ontology, OWLNamedIndividual featureUri, GEOEnums.GeoSpatialRelation relation)
+        {
+            //The feature stands in the relation through one geometry, as the rewrite rules of GeoSPARQL relate features through their default geometries
+            Geometry featureGeometry = new GEOGeometryReader(ontology).GetRepresentativeGeometry(featureUri.GetIRI());
+            if (featureGeometry == null)
+                return null;
+
+            //Every feature is related to that geometry, the given one aside: a feature is not listed as standing in a relation with itself
+            List<OWLNamedIndividual> relatedFeatures = await GetFeaturesRelatedToGeometryAsync(ontology, featureGeometry, relation);
+            relatedFeatures.RemoveAll(relatedFeature => relatedFeature.GetIRI().Equals(featureUri.GetIRI()));
+
+            //The related features go back in the order the ontology gives its features
+            return relatedFeatures;
+        }
+
+        /// <summary>
+        /// Gives the features of the ontology standing in the given relation with the given geometry, each one through its own geometry.
+        /// </summary>
+        private static async Task<List<OWLNamedIndividual>> GetFeaturesRelatedToGeometryAsync(OWLOntology ontology, Geometry wgs84Geometry, GEOEnums.GeoSpatialRelation relation)
+        {
+            //Every feature of the ontology comes with its geometries, the default one first and then the others
+            Dictionary<string, List<Geometry>> featuresWithGeometry = await ontology.GetFeaturesWithGeometriesAsync();
+
+            //A feature stands in the relation through its first geometry, the default one or else its first other one: one answer per feature
+            return featuresWithGeometry.Where(featureWithGeometry => featureWithGeometry.Value.Count > 0
+                                                                       && EvaluateSpatialRelation(wgs84Geometry, featureWithGeometry.Value[0], relation))
+                                       .Select(featureWithGeometry => new OWLNamedIndividual(new RDFResource(featureWithGeometry.Key)))
+                                       .ToList();
+        }
+
+        /// <summary>
         /// Evaluates the given pairwise topological relation between two WGS84 geometries.
         /// </summary>
         internal static bool EvaluateSpatialRelation(Geometry wgs84From, Geometry wgs84To, GEOEnums.GeoSpatialRelation relation)
@@ -1518,7 +1217,7 @@ namespace OWLSharp.Extensions.GEO
         /// Checks the given pairwise topological relation between the given GeoSPARQL features from the working ontology.
         /// </summary>
         /// <exception cref="OWLException"></exception>
-        internal static async Task<bool> CheckSpatialRelationAsync(OWLOntology ontology, OWLNamedIndividual fromFeatureUri, OWLNamedIndividual toFeatureUri, GEOEnums.GeoSpatialRelation relation)
+        internal static Task<bool> CheckSpatialRelationAsync(OWLOntology ontology, OWLNamedIndividual fromFeatureUri, OWLNamedIndividual toFeatureUri, GEOEnums.GeoSpatialRelation relation)
         {
             #region Guards
             if (ontology == null)
@@ -1529,29 +1228,20 @@ namespace OWLSharp.Extensions.GEO
                 throw new OWLException($"Cannot check spatial relation between features because given '{nameof(toFeatureUri)}' parameter is null");
             #endregion
 
+            //Each feature stands in the relation through one geometry, as the rewrite rules of GeoSPARQL relate features through their default geometries
             GEOGeometryReader geometryReader = new GEOGeometryReader(ontology);
+            Geometry fromGeometry = geometryReader.GetRepresentativeGeometry(fromFeatureUri.GetIRI());
+            Geometry toGeometry = geometryReader.GetRepresentativeGeometry(toFeatureUri.GetIRI());
 
-            //Collect WGS84 geometries of "From" feature
-            Geometry defaultGeometryFrom = geometryReader.GetDefaultGeometry(fromFeatureUri.GetIRI());
-            List<Geometry> geometriesFrom = geometryReader.GetSecondaryGeometries(fromFeatureUri.GetIRI());
-            if (defaultGeometryFrom != null)
-                geometriesFrom.Insert(0, defaultGeometryFrom);
-
-            //Collect WGS84 geometries of "To" feature
-            Geometry defaultGeometryTo = geometryReader.GetDefaultGeometry(toFeatureUri.GetIRI());
-            List<Geometry> geometriesTo = geometryReader.GetSecondaryGeometries(toFeatureUri.GetIRI());
-            if (defaultGeometryTo != null)
-                geometriesTo.Insert(0, defaultGeometryTo);
-
-            //A relation holds between the features if it holds between any of their (possibly multiple) geometries
-            return geometriesFrom.Any(fromGeom => geometriesTo.Any(toGeom => EvaluateSpatialRelation(fromGeom, toGeom, relation)));
+            //A feature with no geometry stands in no relation; otherwise one answer per pair of features, so no 2 relations can contradict each other
+            return Task.FromResult(fromGeometry != null && toGeometry != null && EvaluateSpatialRelation(fromGeometry, toGeometry, relation));
         }
 
         /// <summary>
         /// Checks the given pairwise topological relation between the given GeoSPARQL feature and the given GeoSPARQL literal.
         /// </summary>
         /// <exception cref="OWLException"></exception>
-        internal static async Task<bool> CheckSpatialRelationAsync(OWLOntology ontology, OWLNamedIndividual fromFeatureUri, OWLLiteral toFeatureLiteral, GEOEnums.GeoSpatialRelation relation)
+        internal static Task<bool> CheckSpatialRelationAsync(OWLOntology ontology, OWLNamedIndividual fromFeatureUri, OWLLiteral toFeatureLiteral, GEOEnums.GeoSpatialRelation relation)
         {
             #region Guards
             if (ontology == null)
@@ -1564,19 +1254,11 @@ namespace OWLSharp.Extensions.GEO
                 throw new OWLException($"Cannot check spatial relation between features because given '{nameof(toFeatureLiteral)}' parameter is not a geographic typed literal");
             #endregion
 
-            GEOGeometryReader geometryReader = new GEOGeometryReader(ontology);
+            //The feature stands in the relation through one geometry, as the rewrite rules of GeoSPARQL relate features through their default geometries
+            Geometry fromGeometry = new GEOGeometryReader(ontology).GetRepresentativeGeometry(fromFeatureUri.GetIRI());
 
-            //Collect WGS84 geometries of "From" feature
-            Geometry defaultGeometryFrom = geometryReader.GetDefaultGeometry(fromFeatureUri.GetIRI());
-            List<Geometry> geometriesFrom = geometryReader.GetSecondaryGeometries(fromFeatureUri.GetIRI());
-            if (defaultGeometryFrom != null)
-                geometriesFrom.Insert(0, defaultGeometryFrom);
-
-            //Transform "To" feature into WGS84 geometry
-            Geometry wgs84GeometryTo = ParseAndValidateWGS84Geometry(toFeatureTypedLiteral);
-
-            //A relation holds between the features if it holds between any geometry of the feature and the literal
-            return geometriesFrom.Any(fromGeom => EvaluateSpatialRelation(fromGeom, wgs84GeometryTo, relation));
+            //A feature with no geometry stands in no relation with the literal
+            return Task.FromResult(fromGeometry != null && EvaluateSpatialRelation(fromGeometry, ParseAndValidateWGS84Geometry(toFeatureTypedLiteral), relation));
         }
 
         /// <summary>
@@ -1633,10 +1315,16 @@ namespace OWLSharp.Extensions.GEO
         /// </summary>
         private sealed class GEOGeometryReader
         {
-            //The geometries each feature names through geosparql:defaultGeometry, by feature
+            //GeoSPARQL 1.1 names the default geometry geo:hasDefaultGeometry, a term the vocabulary of RDFSharp does not offer yet
+            private static readonly RDFResource HasDefaultGeometry = new RDFResource($"{RDFVocabulary.GEOSPARQL.BASE_URI}hasDefaultGeometry");
+
+            //The assertions of the ontology indexed by property, so that each lookup below reads only the properties of geometries
+            private readonly OWLKnowledgeContext knowledgeContext;
+
+            //The geometries each feature names as its default one (geo:hasDefaultGeometry of 1.1, geo:defaultGeometry of 1.0), by feature
             private readonly ILookup<long, RDFResource> defaultGeometries;
 
-            //The geometries each feature names through geosparql:hasGeometry, by feature
+            //The geometries each feature names through geo:hasGeometry or its sub-properties (geo:hasCentroid, geo:hasBoundingBox, ...), by feature
             private readonly ILookup<long, RDFResource> secondaryGeometries;
 
             //The WKT serializations of the geometries, by geometry
@@ -1650,14 +1338,12 @@ namespace OWLSharp.Extensions.GEO
             /// </summary>
             internal GEOGeometryReader(OWLOntology ontology)
             {
-                //The assertions are read once, indexed by property: a query on every feature touches only the four properties of geometries
-                OWLKnowledgeContext knowledgeContext = new OWLKnowledgeContext(ontology);
+                //The assertions are read once, indexed by property: a query on every feature touches only the properties of geometries
+                knowledgeContext = new OWLKnowledgeContext(ontology);
 
-                //A feature names its geometries on the source side of the assertions
-                defaultGeometries = knowledgeContext.GetObjectAssertions(RDFVocabulary.GEOSPARQL.DEFAULT_GEOMETRY.ToEntity<OWLObjectProperty>())
-                    .ToLookup(asn => asn.SourceIndividualExpression.GetIRI().PatternMemberID, asn => asn.TargetIndividualExpression.GetIRI());
-                secondaryGeometries = knowledgeContext.GetObjectAssertions(RDFVocabulary.GEOSPARQL.HAS_GEOMETRY.ToEntity<OWLObjectProperty>())
-                    .ToLookup(asn => asn.SourceIndividualExpression.GetIRI().PatternMemberID, asn => asn.TargetIndividualExpression.GetIRI());
+                //GeoSPARQL 1.1 and 1.0 name the default geometry with 2 properties: both give it, the one of 1.1 first
+                defaultGeometries = IndexGeometriesByFeature(HasDefaultGeometry, RDFVocabulary.GEOSPARQL.DEFAULT_GEOMETRY);
+                secondaryGeometries = IndexGeometriesByFeature(RDFVocabulary.GEOSPARQL.HAS_GEOMETRY);
 
                 //A geometry carries its serializations as literals of geosparql:asWKT and geosparql:asGML
                 wktSerializations = knowledgeContext.GetDataAssertions(RDFVocabulary.GEOSPARQL.AS_WKT.ToEntity<OWLDataProperty>())
@@ -1665,6 +1351,14 @@ namespace OWLSharp.Extensions.GEO
                 gmlSerializations = knowledgeContext.GetDataAssertions(RDFVocabulary.GEOSPARQL.AS_GML.ToEntity<OWLDataProperty>())
                     .ToLookup(asn => asn.IndividualExpression.GetIRI().PatternMemberID);
             }
+
+            /// <summary>
+            /// Gives the geometry standing for the given feature in a relation: its default geometry, its first other geometry when it has none.
+            /// </summary>
+            /// <exception cref="OWLException"></exception>
+            internal Geometry GetRepresentativeGeometry(RDFResource featureUri)
+                //The rewrite rules of GeoSPARQL relate features through their default geometries; the measures derived from a shape take the same one
+                => GetDefaultGeometry(featureUri) ?? GetSecondaryGeometries(featureUri).FirstOrDefault();
 
             /// <summary>
             /// Gives the default WGS84 geometry of the given feature: null when it has none.
@@ -1682,8 +1376,15 @@ namespace OWLSharp.Extensions.GEO
             /// </summary>
             /// <exception cref="OWLException"></exception>
             internal List<Geometry> GetSecondaryGeometries(RDFResource featureUri)
-                //The secondary geometries are all those the feature names through geosparql:hasGeometry
-                => ReadGeometries(featureUri, secondaryGeometries);
+            {
+                //The default geometries are geometries of the feature too (their properties are sub-properties of geo:hasGeometry): they are not counted twice
+                HashSet<long> defaultGeometryIDs = new HashSet<long>(defaultGeometries[featureUri.PatternMemberID].Select(geometryUri => geometryUri.PatternMemberID));
+                List<Geometry> otherGeometries = ReadGeometries(featureUri, secondaryGeometries);
+                otherGeometries.RemoveAll(geometry => defaultGeometryIDs.Contains(new RDFResource((string)geometry.UserData).PatternMemberID));
+
+                //The other geometries go to the query in the order the feature names them
+                return otherGeometries;
+            }
 
             /// <summary>
             /// Gives the WGS84 geometries the given feature names in the given lookup, preferring WKT over GML serializations.
@@ -1720,20 +1421,51 @@ namespace OWLSharp.Extensions.GEO
                         wgs84Geometry.UserData = geometryUri.ToString();
                         featureGeometries.Add(wgs84Geometry);
                     }
-                    catch (OWLException ex)
+                    catch (OWLException)
                     {
-                        //The check rejects only a literal that names another reference system, whose coordinates would be measured as degrees
-                        throw new OWLException($"Cannot analyze geometry '{geometryUri}' because its {(preferWKT ? "WKT" : "GML")} serialization declares a non-WGS84 reference system", ex);
+                        //A literal naming another reference system would be measured as degrees: the geometry counts as absent, the other geometries still stand
+                        OWLEvents.RaiseWarning($"Cannot analyze geometry '{geometryUri}' because its {(preferWKT ? "WKT" : "GML")} serialization declares a non-WGS84 reference system: it is ignored");
                     }
-                    catch (Exception ex)
+                    catch (Exception)
                     {
-                        //Any other failure comes from a literal that is no well-formed WKT or GML
-                        throw new OWLException($"Cannot analyze geometry '{geometryUri}' because its {(preferWKT ? "WKT" : "GML")} serialization is malformed", ex);
+                        //A literal that is no well-formed WKT or GML places nothing: the geometry counts as absent, the other geometries still stand
+                        OWLEvents.RaiseWarning($"Cannot analyze geometry '{geometryUri}' because its {(preferWKT ? "WKT" : "GML")} serialization is malformed: it is ignored");
                     }
                 }
 
                 //The geometries go to the spatial query in the order the feature names them
                 return featureGeometries;
+            }
+
+            /// <summary>
+            /// Indexes by feature the geometries named through the given properties, their sub-properties and their equivalent properties.
+            /// </summary>
+            private ILookup<long, RDFResource> IndexGeometriesByFeature(params RDFResource[] geometryProperties)
+            {
+                //The pairs of feature and geometry, each pair once however many properties state it
+                List<RDFResource[]> featureGeometryPairs = new List<RDFResource[]>();
+                HashSet<string> featureGeometryKeys = new HashSet<string>();
+
+                //A vocabulary may specialize a property of GeoSPARQL: the T-BOX tells which properties state it
+                foreach (OWLObjectPropertyExpression statingProperty in geometryProperties.SelectMany(geometryProperty =>
+                             knowledgeContext.Ontology.GetSubObjectPropertiesOf(geometryProperty.ToEntity<OWLObjectProperty>())
+                                                      .Union(knowledgeContext.Ontology.GetEquivalentObjectProperties(geometryProperty.ToEntity<OWLObjectProperty>()))
+                                                      .Prepend(geometryProperty.ToEntity<OWLObjectProperty>())))
+                {
+                    //ObjectInverseOf(P) under the property states it on the assertions of P read the other way round
+                    bool statesInverse = statingProperty is OWLObjectInverseOf;
+                    foreach (OWLObjectPropertyAssertion assertion in knowledgeContext.GetObjectAssertions(statingProperty))
+                    {
+                        //The feature stands on the subject side of the property, its geometry on the object side
+                        RDFResource featureUri = (statesInverse ? assertion.TargetIndividualExpression : assertion.SourceIndividualExpression).GetIRI();
+                        RDFResource geometryUri = (statesInverse ? assertion.SourceIndividualExpression : assertion.TargetIndividualExpression).GetIRI();
+                        if (featureGeometryKeys.Add($"{featureUri.PatternMemberID}>{geometryUri.PatternMemberID}"))
+                            featureGeometryPairs.Add(new[] { featureUri, geometryUri });
+                    }
+                }
+
+                //The geometries of a feature keep the order of the properties, then of the assertions
+                return featureGeometryPairs.ToLookup(pair => pair[0].PatternMemberID, pair => pair[1]);
             }
         }
 

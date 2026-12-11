@@ -65,7 +65,7 @@ A courier from Milan asks where to pick up the bottles. `GetSpatialFeatureAsync`
 public static async Task<List<GEOEntity>> GetSpatialFeatureAsync(this OWLOntology ontology, OWLNamedIndividual featureURI)
 ```
 
-It looks for the feature among the individuals of `geo:Feature`, then follows `geo:defaultGeometry` and `geo:hasGeometry` to its geometries, the default one first. Each geometry is read from its WKT literal, or from its GML literal when none of the geometries of the feature has a WKT one. It comes back as a `GEOPoint`, a `GEOLine` or a `GEOArea` named after the geometry individual; a shape of another kind, such as a multipolygon, is left out. An individual that is not a feature, or a feature with no geometry, gives an empty list; a null IRI throws an `OWLException`, a literal the reader cannot parse too.
+It looks for the feature among the individuals of `geo:Feature`, then follows `geo:hasDefaultGeometry` of GeoSPARQL 1.1, `geo:defaultGeometry` of 1.0 and `geo:hasGeometry` with the sub-properties the T-BOX gives it (`geo:hasCentroid`, `geo:hasBoundingBox`) to its geometries, the default one first. Each geometry is read from its WKT literal; it is read from its GML literal when none of the geometries of the feature has a WKT one. It comes back as a `GEOPoint`, a `GEOLine` or a `GEOArea` named after the geometry individual; a shape of another kind, such as a multipolygon, is left out. An individual that is not a feature gives an empty list, as does a feature with no geometry; a null IRI throws an `OWLException`. A geometry whose literal cannot be read counts as absent.
 
 ```csharp
 OWLNamedIndividual cellar = new RDFResource(vrd + "vallerosa").ToEntity<OWLNamedIndividual>();
@@ -256,7 +256,7 @@ GEOPoint https://vallerosa.example/id/new-plot-point POINT (11.355 43.365)
 
 </div>
 
-The helpers of the next chapters use every geometry of a feature. A distance is the shortest one between any 2 of them, a length or an area the largest; a relation holds when it holds for any pair. The derived geometries and the searches that start from a feature use its default geometry alone; only a feature with no default falls back to its other geometries.
+The helpers of the next chapters use the geometries of a feature in 2 ways. A distance is the shortest one between any 2 of them, a length or an area the largest. A relation, a derived geometry and a search that starts from a feature use its default geometry alone, as the rewrite rules of GeoSPARQL do; a feature with no default falls back to its first other geometry.
 
 ## A shape that is not in the ontology
 
@@ -278,4 +278,4 @@ Console.WriteLine($"{Math.Round(toSienaShop.Value)} m");
 
 </div>
 
-The library works in WGS84 only and does not convert between systems. A geometry literal, whether given to a helper or held by the ontology, may name its system or leave it out: in WKT with an `SRID=4326;` prefix, in GML with an `srsName` ending in `4326` or `CRS84`. A literal that names another system throws an `OWLException`, as does a literal given to a helper that is not a geometry literal at all; for a geometry of the ontology the message names the geometry.
+The library works in WGS84 only and does not convert between systems. A geometry literal, whether given to a helper or held by the ontology, may name its system or leave it out: in WKT with an `SRID=4326;` prefix, in GML with an `srsName` ending in `4326` or `CRS84`. A literal given to a helper that names another system throws an `OWLException`, as does one that is not a geometry literal at all. A geometry of the ontology whose literal names another system or cannot be read counts as absent: `OWLEvents.OnWarning` names it, the other geometries of its feature still stand, so one bad record never stops a search over the map.

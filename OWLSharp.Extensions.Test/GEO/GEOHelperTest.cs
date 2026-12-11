@@ -19,6 +19,7 @@ using OWLSharp.Extensions.GEO;
 using OWLSharp.Ontology;
 using RDFSharp.Model;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -3600,11 +3601,12 @@ public class GEOHelperTest
     }
 
     [TestMethod]
-    public async Task ShouldRejectNonWGS84GeometryOfOntologyAsync()
+    public async Task ShouldIgnoreNonWGS84GeometryOfOntologyAsync()
     {
         //A feature whose geometry names another reference system, in WKT (Monte Mario / Italy zone 1) or in GML (Web Mercator)
         OWLOntology geoOntology = new OWLOntology();
         geoOntology.DeclarePointFeature(new OWLNamedIndividual(new RDFResource("ex:Cellar")), new GEOPoint(new RDFResource("ex:CellarGeom"), (11.33, 43.34)));
+        geoOntology.DeclarePointFeature(new OWLNamedIndividual(new RDFResource("ex:Shop")), new GEOPoint(new RDFResource("ex:ShopGeom"), (11.34, 43.35)));
         geoOntology.DeclareAssertionAxiom(new OWLClassAssertion(RDFVocabulary.GEOSPARQL.FEATURE.ToEntity<OWLClass>(), new OWLNamedIndividual(new RDFResource("ex:GaussBoaga"))));
         geoOntology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(RDFVocabulary.GEOSPARQL.DEFAULT_GEOMETRY.ToEntity<OWLObjectProperty>(), new OWLNamedIndividual(new RDFResource("ex:GaussBoaga")), new OWLNamedIndividual(new RDFResource("ex:GaussBoagaGeom"))));
         geoOntology.DeclareAssertionAxiom(new OWLDataPropertyAssertion(RDFVocabulary.GEOSPARQL.AS_WKT.ToEntity<OWLDataProperty>(), new OWLNamedIndividual(new RDFResource("ex:GaussBoagaGeom")),
@@ -3614,12 +3616,83 @@ public class GEOHelperTest
         geoOntology.DeclareAssertionAxiom(new OWLDataPropertyAssertion(RDFVocabulary.GEOSPARQL.AS_GML.ToEntity<OWLDataProperty>(), new OWLNamedIndividual(new RDFResource("ex:MercatorGeom")),
             new OWLLiteral(new RDFTypedLiteral("""<gml:Point xmlns:gml="http://www.opengis.net/gml/3.2" srsName="EPSG:3857"><gml:pos>1261000 5370000</gml:pos></gml:Point>""", RDFModelEnums.RDFDatatypes.GEOSPARQL_GML))));
 
-        OWLException gaussBoagaException = await Assert.ThrowsExactlyAsync<OWLException>(async () => await GEOHelper.GetDistanceBetweenFeaturesAsync(geoOntology,
-            new OWLNamedIndividual(new RDFResource("ex:Cellar")), new OWLNamedIndividual(new RDFResource("ex:GaussBoaga"))));
-        Assert.Contains("ex:GaussBoagaGeom", gaussBoagaException.Message);
-        OWLException mercatorException = await Assert.ThrowsExactlyAsync<OWLException>(async () => await GEOHelper.GetDistanceBetweenFeaturesAsync(geoOntology,
-            new OWLNamedIndividual(new RDFResource("ex:Cellar")), new OWLNamedIndividual(new RDFResource("ex:Mercator"))));
-        Assert.Contains("ex:MercatorGeom", mercatorException.Message);
+        //The warnings of OWLSharp are collected while the features are read: other tests may raise theirs meanwhile
+        ConcurrentBag<string> warnings = new ConcurrentBag<string>();
+        void CollectWarning(string warning) => warnings.Add(warning);
+        OWLEvents.OnWarning += CollectWarning;
+        try
+        {
+            //A geometry in another system is not measured as degrees: it counts as absent, so its feature has no distance
+            Assert.IsNull(await GEOHelper.GetDistanceBetweenFeaturesAsync(geoOntology, new OWLNamedIndividual(new RDFResource("ex:Cellar")), new OWLNamedIndividual(new RDFResource("ex:GaussBoaga"))));
+            Assert.IsNull(await GEOHelper.GetDistanceBetweenFeaturesAsync(geoOntology, new OWLNamedIndividual(new RDFResource("ex:Cellar")), new OWLNamedIndividual(new RDFResource("ex:Mercator"))));
+
+            //A query over every feature still answers about the readable ones
+            List<OWLNamedIndividual> nearCellar = await GEOHelper.GetFeaturesNearBy(geoOntology, new OWLNamedIndividual(new RDFResource("ex:Cellar")), 5000);
+            Assert.HasCount(1, nearCellar);
+            Assert.IsTrue(nearCellar[0].GetIRI().Equals(new RDFResource("ex:Shop")));
+        }
+        finally
+        {
+            OWLEvents.OnWarning -= CollectWarning;
+        }
+
+        //Each unreadable geometry is named by a warning
+        Assert.IsTrue(warnings.Any(warning => warning.Contains("ex:GaussBoagaGeom")));
+        Assert.IsTrue(warnings.Any(warning => warning.Contains("ex:MercatorGeom")));
+    }
+
+    [TestMethod]
+    public async Task ShouldReadDefaultGeometryOfGeoSPARQL11Async()
+    {
+        //A feature written as GeoSPARQL 1.1 prescribes names its default geometry with geo:hasDefaultGeometry
+        OWLOntology geoOntology = new OWLOntology();
+        geoOntology.DeclareAssertionAxiom(new OWLClassAssertion(RDFVocabulary.GEOSPARQL.FEATURE.ToEntity<OWLClass>(), new OWLNamedIndividual(new RDFResource("ex:Siena"))));
+        geoOntology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(new OWLObjectProperty(new RDFResource("http://www.opengis.net/ont/geosparql#hasDefaultGeometry")), new OWLNamedIndividual(new RDFResource("ex:Siena")), new OWLNamedIndividual(new RDFResource("ex:SienaGeom"))));
+        geoOntology.DeclareAssertionAxiom(new OWLDataPropertyAssertion(RDFVocabulary.GEOSPARQL.AS_WKT.ToEntity<OWLDataProperty>(), new OWLNamedIndividual(new RDFResource("ex:SienaGeom")),
+            new OWLLiteral(new RDFTypedLiteral("POINT (11.33 43.32)", RDFModelEnums.RDFDatatypes.GEOSPARQL_WKT))));
+
+        List<GEOEntity> sienaGeometries = await geoOntology.GetSpatialFeatureAsync(new OWLNamedIndividual(new RDFResource("ex:Siena")));
+
+        Assert.HasCount(1, sienaGeometries);
+        Assert.IsTrue(sienaGeometries[0].Equals(new RDFResource("ex:SienaGeom")));
+    }
+
+    [TestMethod]
+    public async Task ShouldReadGeometriesOfSubPropertiesOfHasGeometryAsync()
+    {
+        //With the T-BOX of GeoSPARQL, geo:hasCentroid is a sub-property of geo:hasGeometry: the centroid is a geometry of the feature
+        OWLOntology geoOntology = new OWLOntology();
+        await geoOntology.InitializeGEOAsync();
+        geoOntology.DeclarePointFeature(new OWLNamedIndividual(new RDFResource("ex:Hilltop")), new GEOPoint(new RDFResource("ex:HilltopGeom"), (11.30, 43.30)));
+        geoOntology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(new OWLObjectProperty(new RDFResource("http://www.opengis.net/ont/geosparql#hasCentroid")), new OWLNamedIndividual(new RDFResource("ex:Hilltop")), new OWLNamedIndividual(new RDFResource("ex:HilltopCentroid"))));
+        geoOntology.DeclareAssertionAxiom(new OWLDataPropertyAssertion(RDFVocabulary.GEOSPARQL.AS_WKT.ToEntity<OWLDataProperty>(), new OWLNamedIndividual(new RDFResource("ex:HilltopCentroid")),
+            new OWLLiteral(new RDFTypedLiteral("POINT (11.31 43.31)", RDFModelEnums.RDFDatatypes.GEOSPARQL_WKT))));
+
+        List<GEOEntity> hilltopGeometries = await geoOntology.GetSpatialFeatureAsync(new OWLNamedIndividual(new RDFResource("ex:Hilltop")));
+
+        //The default geometry comes first and is not repeated among the others, though geo:defaultGeometry is a sub-property of geo:hasGeometry too
+        Assert.HasCount(2, hilltopGeometries);
+        Assert.IsTrue(hilltopGeometries[0].Equals(new RDFResource("ex:HilltopGeom")));
+        Assert.IsTrue(hilltopGeometries[1].Equals(new RDFResource("ex:HilltopCentroid")));
+    }
+
+    [TestMethod]
+    public async Task ShouldRelateFeaturesWithMoreGeometriesThroughDefaultGeometryAsync()
+    {
+        //Feature A has its default point on feature B and another point far from it
+        OWLOntology geoOntology = new OWLOntology();
+        geoOntology.DeclarePointFeature(new OWLNamedIndividual(new RDFResource("ex:A")), new GEOPoint(new RDFResource("ex:AGeom1"), (9.0, 45.0)));
+        geoOntology.DeclarePointFeature(new OWLNamedIndividual(new RDFResource("ex:A")), new GEOPoint(new RDFResource("ex:AGeom2"), (11.0, 43.0)), false);
+        geoOntology.DeclarePointFeature(new OWLNamedIndividual(new RDFResource("ex:B")), new GEOPoint(new RDFResource("ex:BGeom"), (9.0, 45.0)));
+
+        //The relation holds through the default geometries: A intersects B and is not disjoint from it
+        Assert.IsTrue(await GEOHelper.CheckIsIntersectedByAsync(geoOntology, new OWLNamedIndividual(new RDFResource("ex:A")), new OWLNamedIndividual(new RDFResource("ex:B"))));
+        Assert.IsFalse(await GEOHelper.CheckIsDisjointFromAsync(geoOntology, new OWLNamedIndividual(new RDFResource("ex:A")), new OWLNamedIndividual(new RDFResource("ex:B"))));
+
+        //The list of the features intersected by A answers as the check does
+        List<OWLNamedIndividual> intersectedByA = await GEOHelper.GetFeaturesIntersectedByAsync(geoOntology, new OWLNamedIndividual(new RDFResource("ex:A")));
+        Assert.HasCount(1, intersectedByA);
+        Assert.IsTrue(intersectedByA[0].GetIRI().Equals(new RDFResource("ex:B")));
     }
     #endregion
 }
