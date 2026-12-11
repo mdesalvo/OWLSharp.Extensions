@@ -38,9 +38,7 @@ namespace OWLSharp.Extensions.SKOS
         /// Imports the SKOS and SKOS-XL T-BOX into the working ontology from the copies embedded in this library
         /// </summary>
         /// <param name="ontology">The ontology opting in to SKOS support</param>
-        /// <param name="timeoutMilliseconds">Unused since 5.0.1: the T-BOX is read from embedded copies, so no download can time out</param>
-        /// <param name="cacheMilliseconds">Unused since 5.0.1: the embedded T-BOX never changes, so it is read once per process</param>
-        public static async Task InitializeSKOSAsync(this OWLOntology ontology, int timeoutMilliseconds=20000, int cacheMilliseconds=3600000)
+        public static async Task InitializeSKOSAsync(this OWLOntology ontology)
         {
             //A null ontology has nothing to opt in...
             if (ontology == null)
@@ -555,38 +553,14 @@ namespace OWLSharp.Extensions.SKOS
                     skosNarrowerAsns.Where(asn => asn.TargetIndividualExpression.GetIRI().Equals(skosConceptIRI))
                                     .Select(skosNarrowerAsn => skosNarrowerAsn.SourceIndividualExpression.GetIRI()));
 
-                //skos:broaderTransitive and skos:narrowerTransitive (inverse of skos:broaderTransitive)
-                broaderConcepts.AddRange(ontology.SubsumeBroaderTransitivity(skosConceptIRI, skosBroaderTransitiveAsns, skosNarrowerTransitiveAsns, new Dictionary<long, RDFResource>()));
+                //skos:broaderTransitive and skos:narrowerTransitive (inverse of skos:broaderTransitive), followed up to the top of the hierarchy
+                broaderConcepts.AddRange(GetTransitiveClosure(skosConceptIRI,
+                    skosBroaderTransitiveAsns.ToLookup(asn => asn.SourceIndividualExpression.GetIRI().PatternMemberID, asn => asn.TargetIndividualExpression.GetIRI()),
+                    skosNarrowerTransitiveAsns.ToLookup(asn => asn.TargetIndividualExpression.GetIRI().PatternMemberID, asn => asn.SourceIndividualExpression.GetIRI())));
             }
 
             broaderConcepts.RemoveAll(c => c.Equals(skosConcept.GetIRI()));
             return RDFQueryUtilities.RemoveDuplicates(broaderConcepts).Select(r => new OWLNamedIndividual(r)).ToList();
-        }
-        internal static List<RDFResource> SubsumeBroaderTransitivity(this OWLOntology ontology, RDFResource skosConcept, List<OWLObjectPropertyAssertion> skosBroaderTransitiveAsns, List<OWLObjectPropertyAssertion> skosNarrowerTransitiveAsns, Dictionary<long, RDFResource> visitContext)
-        {
-            List<RDFResource> broaderTransitiveConcepts = new List<RDFResource>();
-
-            #region visitContext
-            if (!visitContext.ContainsKey(skosConcept.PatternMemberID))
-                visitContext.Add(skosConcept.PatternMemberID, skosConcept);
-            else
-                return broaderTransitiveConcepts;
-            #endregion
-
-            //skos:broaderTransitive
-            broaderTransitiveConcepts.AddRange(
-                skosBroaderTransitiveAsns.Where(asn => asn.SourceIndividualExpression.GetIRI().Equals(skosConcept))
-                                         .Select(skosBroaderTransitiveAsn => skosBroaderTransitiveAsn.TargetIndividualExpression.GetIRI()));
-
-            //skos:narrowerTransitive (inverse of skos:broaderTransitive)
-            broaderTransitiveConcepts.AddRange(
-                skosNarrowerTransitiveAsns.Where(asn => asn.TargetIndividualExpression.GetIRI().Equals(skosConcept))
-                                          .Select(skosNarrowerTransitiveAsn => skosNarrowerTransitiveAsn.SourceIndividualExpression.GetIRI()));
-
-            foreach (RDFResource broaderTransitiveConcept in broaderTransitiveConcepts.ToList())
-                broaderTransitiveConcepts.AddRange(ontology.SubsumeBroaderTransitivity(broaderTransitiveConcept, skosBroaderTransitiveAsns, skosNarrowerTransitiveAsns, visitContext));
-
-            return broaderTransitiveConcepts;
         }
 
         /// <summary>
@@ -621,38 +595,14 @@ namespace OWLSharp.Extensions.SKOS
                     skosBroaderAsns.Where(asn => asn.TargetIndividualExpression.GetIRI().Equals(skosConceptIRI))
                                    .Select(skosBroaderAsn => skosBroaderAsn.SourceIndividualExpression.GetIRI()));
 
-                //skos:narrowerTransitive and skos:broaderTransitive (inverse of skos:narrowerTransitive)
-                narrowerConcepts.AddRange(ontology.SubsumeNarrowerTransitivity(skosConceptIRI, skosNarrowerTransitiveAsns, skosBroaderTransitiveAsns, new Dictionary<long, RDFResource>()));
+                //skos:narrowerTransitive and skos:broaderTransitive (inverse of skos:narrowerTransitive), followed down to the leaves of the hierarchy
+                narrowerConcepts.AddRange(GetTransitiveClosure(skosConceptIRI,
+                    skosNarrowerTransitiveAsns.ToLookup(asn => asn.SourceIndividualExpression.GetIRI().PatternMemberID, asn => asn.TargetIndividualExpression.GetIRI()),
+                    skosBroaderTransitiveAsns.ToLookup(asn => asn.TargetIndividualExpression.GetIRI().PatternMemberID, asn => asn.SourceIndividualExpression.GetIRI())));
             }
 
             narrowerConcepts.RemoveAll(c => c.Equals(skosConcept.GetIRI()));
             return RDFQueryUtilities.RemoveDuplicates(narrowerConcepts).Select(r => new OWLNamedIndividual(r)).ToList();
-        }
-        internal static List<RDFResource> SubsumeNarrowerTransitivity(this OWLOntology ontology, RDFResource skosConcept, List<OWLObjectPropertyAssertion> skosNarrowerTransitiveAsns, List<OWLObjectPropertyAssertion> skosBroaderTransitiveAsns, Dictionary<long, RDFResource> visitContext)
-        {
-            List<RDFResource> narrowerTransitiveConcepts = new List<RDFResource>();
-
-            #region visitContext
-            if (!visitContext.ContainsKey(skosConcept.PatternMemberID))
-                visitContext.Add(skosConcept.PatternMemberID, skosConcept);
-            else
-                return narrowerTransitiveConcepts;
-            #endregion
-
-            //skos:narrowerTransitive
-            narrowerTransitiveConcepts.AddRange(
-                skosNarrowerTransitiveAsns.Where(asn => asn.SourceIndividualExpression.GetIRI().Equals(skosConcept))
-                                          .Select(skosNarrowerTransitiveAsn => skosNarrowerTransitiveAsn.TargetIndividualExpression.GetIRI()));
-
-            //skos:broaderTransitive (inverse of skos:narrowerTransitive)
-            narrowerTransitiveConcepts.AddRange(
-                skosBroaderTransitiveAsns.Where(asn => asn.TargetIndividualExpression.GetIRI().Equals(skosConcept))
-                                         .Select(skosBroaderTransitiveAsn => skosBroaderTransitiveAsn.SourceIndividualExpression.GetIRI()));
-
-            foreach (RDFResource narrowerTransitiveConcept in narrowerTransitiveConcepts.ToList())
-                narrowerTransitiveConcepts.AddRange(ontology.SubsumeNarrowerTransitivity(narrowerTransitiveConcept, skosNarrowerTransitiveAsns, skosBroaderTransitiveAsns, visitContext));
-
-            return narrowerTransitiveConcepts;
         }
 
         /// <summary>
@@ -808,36 +758,14 @@ namespace OWLSharp.Extensions.SKOS
                 List<OWLObjectPropertyAssertion> objPropAsns = OWLAssertionAxiomHelper.CalibrateObjectAssertions(ontology);
                 List<OWLObjectPropertyAssertion> skosExactMatchAsns = OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, RDFVocabulary.SKOS.EXACT_MATCH.ToEntity<OWLObjectProperty>());
 
-                //skos:exactMatch
-                exactMatchConcepts.AddRange(ontology.SubsumeExactMatchTransitivity(skosConceptIRI, skosExactMatchAsns, new Dictionary<long, RDFResource>()));
+                //skos:exactMatch is transitive and symmetric: its links are followed in both directions, as far as they go
+                exactMatchConcepts.AddRange(GetTransitiveClosure(skosConceptIRI,
+                    skosExactMatchAsns.ToLookup(asn => asn.SourceIndividualExpression.GetIRI().PatternMemberID, asn => asn.TargetIndividualExpression.GetIRI()),
+                    skosExactMatchAsns.ToLookup(asn => asn.TargetIndividualExpression.GetIRI().PatternMemberID, asn => asn.SourceIndividualExpression.GetIRI())));
             }
 
             exactMatchConcepts.RemoveAll(c => c.Equals(skosConcept.GetIRI()));
             return RDFQueryUtilities.RemoveDuplicates(exactMatchConcepts).Select(r => new OWLNamedIndividual(r)).ToList();
-        }
-        internal static List<RDFResource> SubsumeExactMatchTransitivity(this OWLOntology ontology, RDFResource skosConcept, List<OWLObjectPropertyAssertion> skosExactMatchAsns, Dictionary<long, RDFResource> visitContext)
-        {
-            List<RDFResource> exactMatchConcepts = new List<RDFResource>();
-
-            #region visitContext
-            if (!visitContext.ContainsKey(skosConcept.PatternMemberID))
-                visitContext.Add(skosConcept.PatternMemberID, skosConcept);
-            else
-                return exactMatchConcepts;
-            #endregion
-
-            //skos:exactMatch
-            exactMatchConcepts.AddRange(
-                skosExactMatchAsns.Where(asn => asn.SourceIndividualExpression.GetIRI().Equals(skosConcept))
-                                  .Select(skosExactMatchAsn => skosExactMatchAsn.TargetIndividualExpression.GetIRI()));
-            exactMatchConcepts.AddRange(
-                skosExactMatchAsns.Where(asn => asn.TargetIndividualExpression.GetIRI().Equals(skosConcept))
-                                  .Select(skosExactMatchAsn => skosExactMatchAsn.SourceIndividualExpression.GetIRI()));
-
-            foreach (RDFResource exactMatchConcept in exactMatchConcepts.ToList())
-                exactMatchConcepts.AddRange(ontology.SubsumeExactMatchTransitivity(exactMatchConcept, skosExactMatchAsns, visitContext));
-
-            return exactMatchConcepts;
         }
 
         /// <summary>
@@ -939,6 +867,41 @@ namespace OWLSharp.Extensions.SKOS
         #endregion
 
         #region Utilities
+        /// <summary>
+        /// Gives the concepts reachable from the given one through a transitive SKOS relation, whose links are read forward and backward.
+        /// </summary>
+        internal static List<RDFResource> GetTransitiveClosure(RDFResource skosConcept, ILookup<long, RDFResource> forwardLinks, ILookup<long, RDFResource> backwardLinks)
+        {
+            //The concepts reached so far: a concept met again, as in a cycle of the hierarchy, is not visited twice
+            HashSet<long> reachedConceptIDs = new HashSet<long> { skosConcept.PatternMemberID };
+
+            //The concepts reached, in the order the visit meets them
+            List<RDFResource> reachedConcepts = new List<RDFResource>();
+
+            //The concepts whose links are still to follow, starting from the given one
+            Queue<RDFResource> conceptsToVisit = new Queue<RDFResource>();
+            conceptsToVisit.Enqueue(skosConcept);
+
+            //Each concept leads to those it links forward and to those linking it backward, each looked up by concept
+            while (conceptsToVisit.Count > 0)
+            {
+                //The concepts come out nearest first, so the given one's own links lead the result
+                RDFResource visitedConcept = conceptsToVisit.Dequeue();
+                foreach (RDFResource linkedConcept in forwardLinks[visitedConcept.PatternMemberID].Concat(backwardLinks[visitedConcept.PatternMemberID]))
+                {
+                    //A concept reached for the first time is given back and its own links are followed in turn
+                    if (reachedConceptIDs.Add(linkedConcept.PatternMemberID))
+                    {
+                        reachedConcepts.Add(linkedConcept);
+                        conceptsToVisit.Enqueue(linkedConcept);
+                    }
+                }
+            }
+
+            //The given concept is left out: a cycle leading back to it does not make it its own broader, narrower or match
+            return reachedConcepts;
+        }
+
         //The embedded T-BOX is parsed once per process, since the copies never change. SKOS and SKOS-XL are read together
         //because SKOS-XL uses properties declared in SKOS, which the RDF loader recognizes only when declared in the same graph
         private static readonly Lazy<Task<(string[] ImportIRIs, OWLOntology Ontology)[]>> EmbeddedOntologiesLazy = new Lazy<Task<(string[] ImportIRIs, OWLOntology Ontology)[]>>(async () =>

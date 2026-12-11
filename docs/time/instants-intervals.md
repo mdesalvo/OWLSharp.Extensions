@@ -27,10 +27,10 @@ The T-BOX of OWL-TIME, the classes and properties that say what an instant or a 
 
 <!-- pagecheck: skip -->
 ```csharp
-public static async Task InitializeTIMEAsync(this OWLOntology ontology, int timeoutMilliseconds=20000, int cacheMilliseconds=3600000)
+public static async Task InitializeTIMEAsync(this OWLOntology ontology)
 ```
 
-It adds the 3 imports, the prefixes the ontology has not bound yet and the imported axioms, marked as imported; an ontology that already imports one of the 3 does not get it twice. The 2 parameters are kept only for compatibility with older versions and have no effect.
+It adds the 3 imports, the prefixes the ontology has not bound yet and the imported axioms, marked as imported; an ontology that already imports one of the 3 does not get it twice.
 
 ```csharp
 using OWLSharp;

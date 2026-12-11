@@ -21,10 +21,14 @@ using RDFSharp.Query;
 
 namespace OWLSharp.Extensions.TIME
 {
+    /// <summary>
+    /// STARTS(?I1,?I2) ^ FINISHES(?I1,?I2) -&gt; EQUALS(?I1,?I2)
+    /// </summary>
     internal static class TIMEEqualsEntailmentRule
     {
         internal static async Task<List<OWLInference>> ExecuteRuleAsync(OWLKnowledgeContext knowledgeContext)
         {
+            //An interval that starts and finishes another one shares both its ends with it: the two are equal, read in both directions
             SWRLRule swrlRule = new SWRLRule(
                 new RDFPlainLiteral(nameof(TIMEEqualsEntailmentRule)),
                 new RDFPlainLiteral("STARTS(?I1,?I2) ^ FINISHES(?I1,?I2) -> EQUALS(?I1,?I2)"),

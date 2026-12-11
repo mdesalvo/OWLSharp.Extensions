@@ -19,6 +19,9 @@ using RDFSharp.Model;
 
 namespace OWLSharp.Extensions.TIME
 {
+    /// <summary>
+    /// OVERLAPS(?I1,?I2) ^ EQUALS(?I2,?I3) -&gt; OVERLAPS(?I1,?I3)
+    /// </summary>
     internal static class TIMEOverlapsEqualsEntailmentRule
     {
         internal static Task<List<OWLInference>> ExecuteRuleAsync(OWLKnowledgeContext knowledgeContext)

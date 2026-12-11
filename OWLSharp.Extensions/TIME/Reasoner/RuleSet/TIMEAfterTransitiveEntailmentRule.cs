@@ -19,15 +19,25 @@ using RDFSharp.Model;
 
 namespace OWLSharp.Extensions.TIME
 {
+    /// <summary>
+    /// AFTER(?I1,?I2) ^ AFTER(?I2,?I3) -&gt; AFTER(?I1,?I3)
+    /// </summary>
     internal static class TIMEAfterTransitiveEntailmentRule
     {
         internal static async Task<List<OWLInference>> ExecuteRuleAsync(OWLKnowledgeContext knowledgeContext)
         {
+            //The new orderings of both relations of OWL-TIME that say "after"
             List<OWLInference> inferences = new List<OWLInference>();
+
+            //time:after orders any two temporal entities, instants included
             inferences.AddRange(await TIMEReasonerHelper.ComposeRelationsAsync(knowledgeContext, nameof(TIMEAfterTransitiveEntailmentRule),
                 RDFVocabulary.TIME.AFTER, RDFVocabulary.TIME.AFTER, RDFVocabulary.TIME.AFTER));
+
+            //time:intervalAfter orders two proper intervals, as the Allen relation does
             inferences.AddRange(await TIMEReasonerHelper.ComposeRelationsAsync(knowledgeContext, nameof(TIMEAfterTransitiveEntailmentRule),
                 RDFVocabulary.TIME.INTERVAL_AFTER, RDFVocabulary.TIME.INTERVAL_AFTER, RDFVocabulary.TIME.INTERVAL_AFTER));
+
+            //The new orderings go to the reasoner, which merges them at the end of the round
             return inferences;
         }
     }

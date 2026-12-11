@@ -28,10 +28,10 @@ The T-BOX of GeoSPARQL and of Simple Features, the classes and properties that s
 
 <!-- pagecheck: skip -->
 ```csharp
-public static async Task InitializeGEOAsync(this OWLOntology ontology, int timeoutMilliseconds=20000, int cacheMilliseconds=3600000)
+public static async Task InitializeGEOAsync(this OWLOntology ontology)
 ```
 
-It adds the 2 imports, the prefixes the ontology has not bound yet and the imported axioms, marked as imported; an ontology that already imports GeoSPARQL or Simple Features does not get them twice. The 2 parameters are kept only for compatibility with older versions and have no effect.
+It adds the 2 imports, the prefixes the ontology has not bound yet and the imported axioms, marked as imported; an ontology that already imports GeoSPARQL or Simple Features does not get them twice.
 
 ```csharp
 using OWLSharp;

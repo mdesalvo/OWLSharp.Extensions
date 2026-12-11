@@ -38,7 +38,7 @@ Code targeting `netstandard2.0` cannot assume `Parallel.ForEachAsync` or other n
 
 Each helper is a `static class` of extension methods on `OWLOntology`, organized under `#region`s:
 
-- **Helper (Initializer, Declarer[, Getter])** — `InitializeXAsync` is the consumer's opt-in: it imports the domain's T-BOX from copies embedded in the assembly (`<Domain>/Ontologies/`, `EmbeddedResource` with a fixed `LogicalName` in the csproj), never from the network; its `timeoutMilliseconds`/`cacheMilliseconds` parameters are unused since 5.0.1 and stay only for binary compatibility. `DeclareX` methods inject A-BOX axioms (class assertions, object/data property assertions) for domain entities. Declare methods validate arguments and throw `OWLException` on invalid input.
+- **Helper (Initializer, Declarer[, Getter])** — `InitializeXAsync` is the consumer's opt-in: it imports the domain's T-BOX from copies embedded in the assembly (`<Domain>/Ontologies/`, `EmbeddedResource` with a fixed `LogicalName` in the csproj), never from the network. `DeclareX` methods inject A-BOX axioms (class assertions, object/data property assertions) for domain entities. Declare methods validate arguments and throw `OWLException` on invalid input.
 
 ### Embedded ontologies
 
@@ -46,7 +46,9 @@ Each helper has one `EmbeddedOntologiesLazy` field (at the end of its `Utilities
 
 Embedded files stay byte-identical to their published source, except for modifications declared in `THIRD-PARTY-NOTICES.md` (repository root, packed into the nupkg), which lists source, retrieval date, SHA-256, copyright and license of each one. Adding or refreshing an ontology means updating that file too.
 - **Analyzer** — read-only query methods (`CheckHasX`, `GetX...`) that traverse the ontology's assertions/graph to answer domain questions (e.g. SKOS broader/narrower closure, GEO distance/direction/containment between features, TIME instant/interval coordinates and extents).
-- **Utilities** — internal helpers backing the above (WKT/GML conversion via NTS in GEO, SWRL-relation traversal in SKOS/TIME).
+- **Utilities** — internal helpers backing the above (WKT/GML conversion via NTS in GEO, the transitive closure of SKOS hierarchies and matches).
+
+Every GEO query reads geometries through one `GEOGeometryReader` (private, nested in `GEOHelper`), built per public call on the `OWLKnowledgeContext` of OWLSharp: it indexes `geosparql:defaultGeometry`/`hasGeometry` by feature and `asWKT`/`asGML` by geometry, so loading every feature costs one pass over the A-BOX. Never read geometries assertion by assertion inside a loop over features.
 
 GEO and TIME model entities as dedicated value types rather than raw RDF: `GEOEntity`/`GEOPoint`/`GEOLine`/`GEOArea` (`GEO/GEOEntity.cs`) wrap an NTS `Geometry` and know how to serialize themselves to WKT/GML; `TIMEInstant`/`TIMEInterval`/`TIMECoordinate`/`TIMEExtent`/`TIMEUnit` (`TIME/Abstractions/`) model temporal positions/durations across reference systems, with `TIMEConverter` doing position↔coordinate and calendar-TRS conversions.
 

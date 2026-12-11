@@ -19,6 +19,9 @@ using System.Threading.Tasks;
 
 namespace OWLSharp.Extensions.TIME
 {
+    /// <summary>
+    /// Flags the intervals related by time:intervalStarts and by a temporal relation that contradicts it.
+    /// </summary>
     internal static class TIMEIntervalStartsAnalysisRule
     {
         internal static readonly string rulename = nameof(TIMEEnums.TIMEValidatorRules.IntervalStartsAnalysis);
@@ -26,7 +29,10 @@ namespace OWLSharp.Extensions.TIME
 
         internal static Task<List<OWLIssue>> ExecuteRuleAsync(OWLKnowledgeContext knowledgeContext)
         {
+            //The clashes of time:intervalStarts, one issue per pair of intervals
             List<OWLIssue> issues = new List<OWLIssue>();
+
+            //Each check pairs time:intervalStarts with one relation that cannot hold on the same two intervals
             issues.AddRange(TIMEValidatorHelper.CheckRelationClash(knowledgeContext, rulename,
                 string.Format(rulesugg, "time:intervalBefore"),
                 RDFVocabulary.TIME.INTERVAL_STARTS, RDFVocabulary.TIME.INTERVAL_BEFORE, false,
@@ -92,6 +98,7 @@ namespace OWLSharp.Extensions.TIME
                 RDFVocabulary.TIME.INTERVAL_STARTS, RDFVocabulary.TIME.INTERVAL_STARTED_BY, false,
                 "intervals", $"time:intervalStarts VS time:intervalStartedBy"));
 
+            //The clashes go to the validator, which reports them under this rule
             return Task.FromResult(issues);
         }
     }

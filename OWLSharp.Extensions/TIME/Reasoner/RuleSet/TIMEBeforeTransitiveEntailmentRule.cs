@@ -19,15 +19,25 @@ using RDFSharp.Model;
 
 namespace OWLSharp.Extensions.TIME
 {
+    /// <summary>
+    /// BEFORE(?I1,?I2) ^ BEFORE(?I2,?I3) -&gt; BEFORE(?I1,?I3)
+    /// </summary>
     internal static class TIMEBeforeTransitiveEntailmentRule
     {
         internal static async Task<List<OWLInference>> ExecuteRuleAsync(OWLKnowledgeContext knowledgeContext)
         {
+            //The new orderings of both relations of OWL-TIME that say "before"
             List<OWLInference> inferences = new List<OWLInference>();
+
+            //time:before orders any two temporal entities, instants included
             inferences.AddRange(await TIMEReasonerHelper.ComposeRelationsAsync(knowledgeContext, nameof(TIMEBeforeTransitiveEntailmentRule),
                 RDFVocabulary.TIME.BEFORE, RDFVocabulary.TIME.BEFORE, RDFVocabulary.TIME.BEFORE));
+
+            //time:intervalBefore orders two proper intervals, as the Allen relation does
             inferences.AddRange(await TIMEReasonerHelper.ComposeRelationsAsync(knowledgeContext, nameof(TIMEBeforeTransitiveEntailmentRule),
                 RDFVocabulary.TIME.INTERVAL_BEFORE, RDFVocabulary.TIME.INTERVAL_BEFORE, RDFVocabulary.TIME.INTERVAL_BEFORE));
+
+            //The new orderings go to the reasoner, which merges them at the end of the round
             return inferences;
         }
     }

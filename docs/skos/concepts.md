@@ -27,10 +27,10 @@ The helpers write what the cooperative says about its own concepts, the A-BOX. W
 
 <!-- pagecheck: skip -->
 ```csharp
-public static async Task InitializeSKOSAsync(this OWLOntology ontology, int timeoutMilliseconds=20000, int cacheMilliseconds=3600000)
+public static async Task InitializeSKOSAsync(this OWLOntology ontology)
 ```
 
-It adds the 2 imports (`http://www.w3.org/2004/02/skos/core#` and `http://www.w3.org/2008/05/skos-xl#`), the prefixes the ontology has not bound yet and the axioms of SKOS and SKOS-XL, marked as imported. If the ontology already imports either of the 2, it does nothing. The 2 parameters are kept only for compatibility with older versions and have no effect.
+It adds the 2 imports (`http://www.w3.org/2004/02/skos/core#` and `http://www.w3.org/2008/05/skos-xl#`), the prefixes the ontology has not bound yet and the axioms of SKOS and SKOS-XL, marked as imported. If the ontology already imports either of the 2, it does nothing.
 
 ```csharp
 using OWLSharp;

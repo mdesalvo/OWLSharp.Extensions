@@ -19,6 +19,9 @@ using RDFSharp.Model;
 
 namespace OWLSharp.Extensions.TIME
 {
+    /// <summary>
+    /// AFTER(?I1,?I2) ^ METBY(?I2,?I3) -&gt; AFTER(?I1,?I3)
+    /// </summary>
     internal static class TIMEAfterMetByEntailmentRule
     {
         internal static Task<List<OWLInference>> ExecuteRuleAsync(OWLKnowledgeContext knowledgeContext)

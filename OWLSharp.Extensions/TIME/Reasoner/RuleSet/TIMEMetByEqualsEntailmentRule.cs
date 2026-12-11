@@ -19,6 +19,9 @@ using RDFSharp.Model;
 
 namespace OWLSharp.Extensions.TIME
 {
+    /// <summary>
+    /// METBY(?I1,?I2) ^ EQUALS(?I2,?I3) -&gt; METBY(?I1,?I3)
+    /// </summary>
     internal static class TIMEMetByEqualsEntailmentRule
     {
         internal static Task<List<OWLInference>> ExecuteRuleAsync(OWLKnowledgeContext knowledgeContext)

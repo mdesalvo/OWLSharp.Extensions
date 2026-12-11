@@ -19,6 +19,9 @@ using RDFSharp.Model;
 
 namespace OWLSharp.Extensions.TIME
 {
+    /// <summary>
+    /// MEETS(?I1,?I2) ^ STARTS(?I2,?I3) -&gt; MEETS(?I1,?I3)
+    /// </summary>
     internal static class TIMEMeetsStartsEntailmentRule
     {
         internal static Task<List<OWLInference>> ExecuteRuleAsync(OWLKnowledgeContext knowledgeContext)

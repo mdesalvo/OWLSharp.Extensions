@@ -19,6 +19,9 @@ using System.Threading.Tasks;
 
 namespace OWLSharp.Extensions.TIME
 {
+    /// <summary>
+    /// Flags the intervals related by time:notDisjoint and by a temporal relation that contradicts it.
+    /// </summary>
     internal static class TIMEIntervalNotDisjointAnalysisRule
     {
         internal static readonly string rulename = nameof(TIMEEnums.TIMEValidatorRules.IntervalNotDisjointAnalysis);
@@ -26,7 +29,10 @@ namespace OWLSharp.Extensions.TIME
 
         internal static Task<List<OWLIssue>> ExecuteRuleAsync(OWLKnowledgeContext knowledgeContext)
         {
+            //The clashes of time:notDisjoint, one issue per pair of intervals
             List<OWLIssue> issues = new List<OWLIssue>();
+
+            //Each check pairs time:notDisjoint with one relation that cannot hold on the same two intervals
             issues.AddRange(TIMEValidatorHelper.CheckRelationClash(knowledgeContext, rulename,
                 string.Format(rulesugg, "time:intervalBefore"),
                 RDFVocabulary.TIME.NOT_DISJOINT, RDFVocabulary.TIME.INTERVAL_BEFORE, false,
@@ -42,6 +48,7 @@ namespace OWLSharp.Extensions.TIME
                 RDFVocabulary.TIME.NOT_DISJOINT, RDFVocabulary.TIME.INTERVAL_DISJOINT, false,
                 "intervals", $"time:notDisjoint VS time:intervalDisjoint"));
 
+            //The clashes go to the validator, which reports them under this rule
             return Task.FromResult(issues);
         }
     }

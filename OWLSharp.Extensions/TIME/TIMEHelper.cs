@@ -36,9 +36,7 @@ namespace OWLSharp.Extensions.TIME
         /// Imports the OWL-TIME, THORS and Gregorian T-BOX into the working ontology from the copies embedded in this library
         /// </summary>
         /// <param name="ontology">The ontology opting in to OWL-TIME support</param>
-        /// <param name="timeoutMilliseconds">Unused since 5.0.1: the T-BOX is read from embedded copies, so no download can time out</param>
-        /// <param name="cacheMilliseconds">Unused since 5.0.1: the embedded T-BOX never changes, so it is read once per process</param>
-        public static async Task InitializeTIMEAsync(this OWLOntology ontology, int timeoutMilliseconds=20000, int cacheMilliseconds=3600000)
+        public static async Task InitializeTIMEAsync(this OWLOntology ontology)
         {
             //A null ontology has nothing to opt in...
             if (ontology == null)

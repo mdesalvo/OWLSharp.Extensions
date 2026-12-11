@@ -19,6 +19,9 @@ using RDFSharp.Model;
 
 namespace OWLSharp.Extensions.TIME
 {
+    /// <summary>
+    /// DURING(?I1,?I2) ^ DURING(?I2,?I3) -&gt; DURING(?I1,?I3)
+    /// </summary>
     internal static class TIMEDuringTransitiveEntailmentRule
     {
         internal static Task<List<OWLInference>> ExecuteRuleAsync(OWLKnowledgeContext knowledgeContext)
