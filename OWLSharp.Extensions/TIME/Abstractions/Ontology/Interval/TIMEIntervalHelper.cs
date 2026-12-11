@@ -147,7 +147,41 @@ namespace OWLSharp.Extensions.TIME
         /// <exception cref="OWLException"></exception>
         public static bool CheckNotDisjoint(OWLOntology timeOntology, RDFResource aTimeIntervalURI, RDFResource bTimeIntervalURI,
             TIMECalendarReferenceSystem calendarTRS=null)
-            => !CheckDisjoint(timeOntology, aTimeIntervalURI, bTimeIntervalURI, calendarTRS);
+        {
+            #region Guards
+            if (aTimeIntervalURI == null)
+                throw new OWLException($"Cannot check if aInterval is not disjoint from bInterval because given '{nameof(aTimeIntervalURI)}' parameter is null");
+            if (bTimeIntervalURI == null)
+                throw new OWLException($"Cannot check if aInterval is not disjoint from bInterval because given '{nameof(bTimeIntervalURI)}' parameter is null");
+
+            if (calendarTRS == null)
+                calendarTRS = TIMECalendarReferenceSystem.Gregorian;
+            #endregion
+
+            //Retrieve the temporal coordinate of the given aInterval's beginning instant
+            TIMECoordinate aTimeIntervalBeginningCoordinate = timeOntology?.GetBeginningOfInterval(aTimeIntervalURI, calendarTRS);
+            if (aTimeIntervalBeginningCoordinate == null)
+                return false;
+
+            //Retrieve the temporal coordinate of the given aInterval's end instant
+            TIMECoordinate aTimeIntervalEndCoordinate = timeOntology?.GetEndOfInterval(aTimeIntervalURI, calendarTRS);
+            if (aTimeIntervalEndCoordinate == null)
+                return false;
+
+            //Retrieve the temporal coordinate of the given bInterval's beginning instant
+            TIMECoordinate bTimeIntervalBeginningCoordinate = timeOntology?.GetBeginningOfInterval(bTimeIntervalURI, calendarTRS);
+            if (bTimeIntervalBeginningCoordinate == null)
+                return false;
+
+            //Retrieve the temporal coordinate of the given bInterval's end instant
+            TIMECoordinate bTimeIntervalEndCoordinate = timeOntology?.GetEndOfInterval(bTimeIntervalURI, calendarTRS);
+            if (bTimeIntervalEndCoordinate == null)
+                return false;
+
+            //time:intervalNotDisjoint: with all 4 extremes known, the intervals share time unless one ends before the other begins
+            return aTimeIntervalEndCoordinate.CompareTo(bTimeIntervalBeginningCoordinate) != -1
+                    && aTimeIntervalBeginningCoordinate.CompareTo(bTimeIntervalEndCoordinate) != 1;
+        }
 
         /// <summary>
         /// Checks if the given time:Interval individuals are in a "time:intervalDuring" relation (a->b),
@@ -368,10 +402,11 @@ namespace OWLSharp.Extensions.TIME
             if (bTimeIntervalEndCoordinate == null)
                 return false;
 
-            //time:intervalIn
+            //time:intervalIn: aInterval lies within bInterval without coinciding with it, decided on the extremes already read in the requested calendar
             return aTimeIntervalBeginningCoordinate.CompareTo(bTimeIntervalBeginningCoordinate) >= 0
                      && aTimeIntervalEndCoordinate.CompareTo(bTimeIntervalEndCoordinate) <= 0
-                      && !CheckEquals(timeOntology, aTimeIntervalURI, bTimeIntervalURI);
+                      && (aTimeIntervalBeginningCoordinate.CompareTo(bTimeIntervalBeginningCoordinate) != 0
+                           || aTimeIntervalEndCoordinate.CompareTo(bTimeIntervalEndCoordinate) != 0);
         }
 
         /// <summary>

@@ -399,7 +399,6 @@ public class TIMEHelperTest : TIMETestOntology
         Assert.IsTrue(timeOntology.CheckHasEntity(new OWLNamedIndividual(new RDFResource("ex:timeInst"))));
         Assert.IsTrue(timeOntology.CheckHasEntity(new OWLNamedIndividual(new RDFResource("ex:timeInstPos"))));
         Assert.IsTrue(timeOntology.CheckHasEntity(new OWLNamedIndividual(new RDFResource("https://en.wikipedia.org/wiki/Geologic_time_scale"))));
-        Assert.IsTrue(timeOntology.CheckHasEntity(new OWLNamedIndividual(new RDFResource("https://en.wikipedia.org/wiki/Geologic_time_scale#Archean"))));
         Assert.IsTrue(timeOntology.CheckHasAssertionAxiom(new OWLObjectPropertyAssertion(
             new OWLObjectProperty(RDFVocabulary.TIME.HAS_TIME),
             new OWLNamedIndividual(new RDFResource("ex:feat")),
@@ -414,10 +413,10 @@ public class TIMEHelperTest : TIMETestOntology
         Assert.IsTrue(timeOntology.CheckHasAssertionAxiom(new OWLClassAssertion(
             new OWLClass(RDFVocabulary.TIME.TIME_POSITION),
             new OWLNamedIndividual(new RDFResource("ex:timeInstPos")))));
-        Assert.IsTrue(timeOntology.CheckHasAssertionAxiom(new OWLObjectPropertyAssertion(
-            new OWLObjectProperty(RDFVocabulary.TIME.NOMINAL_POSITION),
+        Assert.IsTrue(timeOntology.CheckHasAssertionAxiom(new OWLDataPropertyAssertion(
+            new OWLDataProperty(RDFVocabulary.TIME.NOMINAL_POSITION),
             new OWLNamedIndividual(new RDFResource("ex:timeInstPos")),
-            new OWLNamedIndividual(new RDFResource("https://en.wikipedia.org/wiki/Geologic_time_scale#Archean")))));
+            new OWLLiteral(new RDFTypedLiteral("https://en.wikipedia.org/wiki/Geologic_time_scale#Archean", RDFModelEnums.RDFDatatypes.XSD_STRING)))));
         Assert.IsTrue(timeOntology.CheckHasAssertionAxiom(new OWLClassAssertion(
             new OWLClass(RDFVocabulary.TIME.TRS),
             new OWLNamedIndividual(new RDFResource("https://en.wikipedia.org/wiki/Geologic_time_scale")))));
@@ -2013,6 +2012,10 @@ public class TIMEHelperTest : TIMETestOntology
     [TestMethod]
     public void ShouldGetInstantCoordinateByDescriptionWithNormalization()
     {
+        TIMECalendarReferenceSystem myCalendarTRS = new TIMECalendarReferenceSystem(
+            new RDFResource("ex:MyCalendarTRS"),
+            new TIMECalendarReferenceSystemMetrics(100, 100, 50, 10, [20, 20, 12, 18]));
+        TIMEReferenceSystemRegistry.AddTRS(myCalendarTRS);
         OWLOntology timeOntology = new OWLOntology(TestOntology) { IRI = "ex:timeOnt" };
         timeOntology.DeclareEntity(new OWLNamedIndividual(new RDFResource("ex:WorldWarII")));
         timeOntology.DeclareEntity(new OWLNamedIndividual(new RDFResource("ex:WorldWarIITemporalDimension")));
@@ -2022,7 +2025,7 @@ public class TIMEHelperTest : TIMETestOntology
             RDFVocabulary.TIME.INSTANT.ToEntity<OWLClass>(),
             new OWLNamedIndividual(new RDFResource("ex:WorldWarIITemporalDimension"))));
         timeOntology.DeclareAssertionAxiom(new OWLClassAssertion(
-            new OWLClass(RDFVocabulary.TIME.DATETIME_DESCRIPTION),
+            new OWLClass(RDFVocabulary.TIME.GENERAL_DATETIME_DESCRIPTION),
             new OWLNamedIndividual(new RDFResource("ex:WorldWarIITemporalDimensionDescription"))));
         timeOntology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(
             new OWLObjectProperty(RDFVocabulary.TIME.HAS_TIME),
@@ -2035,7 +2038,7 @@ public class TIMEHelperTest : TIMETestOntology
         timeOntology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(
             new OWLObjectProperty(RDFVocabulary.TIME.HAS_TRS),
             new OWLNamedIndividual(new RDFResource("ex:WorldWarIITemporalDimensionDescription")),
-            new OWLNamedIndividual(TIMECalendarReferenceSystem.Gregorian)));
+            new OWLNamedIndividual(myCalendarTRS)));
         timeOntology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(
             new OWLObjectProperty(RDFVocabulary.TIME.UNIT_TYPE),
             new OWLNamedIndividual(new RDFResource("ex:WorldWarIITemporalDimensionDescription")),
@@ -2064,10 +2067,6 @@ public class TIMEHelperTest : TIMETestOntology
             new OWLDataProperty(RDFVocabulary.TIME.SECOND),
             new OWLNamedIndividual(new RDFResource("ex:WorldWarIITemporalDimensionDescription")),
             new OWLLiteral(new RDFTypedLiteral("01", RDFModelEnums.RDFDatatypes.XSD_NONNEGATIVEINTEGER))));
-        TIMECalendarReferenceSystem myCalendarTRS = new TIMECalendarReferenceSystem(
-            new RDFResource("ex:MyCalendarTRS"),
-            new TIMECalendarReferenceSystemMetrics(100, 100, 50, 10, [20, 20, 12, 18]));
-        TIMEReferenceSystemRegistry.AddTRS(myCalendarTRS);
 
         TIMECoordinate timeCoordinate = timeOntology.GetCoordinateOfInstant(new RDFResource("ex:WorldWarIITemporalDimension"), myCalendarTRS);
 
@@ -3108,6 +3107,219 @@ public class TIMEHelperTest : TIMETestOntology
         TIMECoordinate tc = timeOntology.GetEndOfInterval(new RDFResource("ex:WorldWarIITemporalDimension"));
 
         Assert.IsNull(tc);
+    }
+    [TestMethod]
+    public void ShouldGetInstantCoordinateConvertedToRequestedCalendar()
+    {
+        //An xsd value is a Gregorian date: 20 July 2021 is 7 July 2021 in the Julian calendar, 13 days behind in that century
+        OWLOntology timeOntology = new OWLOntology(new Uri("ex:timeOnt"));
+        timeOntology.DeclareInstantFeature(new RDFResource("ex:feat"), new TIMEInstant(new RDFResource("ex:inst"), new DateTime(2021, 7, 20, 0, 0, 0, DateTimeKind.Utc)));
+
+        TIMECoordinate julianCoordinate = timeOntology.GetCoordinateOfInstant(new RDFResource("ex:inst"), TIMECalendarReferenceSystem.Julian);
+
+        Assert.AreEqual(2021, julianCoordinate.Year);
+        Assert.AreEqual(7, julianCoordinate.Month);
+        Assert.AreEqual(7, julianCoordinate.Day);
+    }
+
+    [TestMethod]
+    public void ShouldGetInstantCoordinateConvertedFromCalendarOfDescription()
+    {
+        //A description written in the Julian calendar (7 July 2021) is converted to the Gregorian one (20 July 2021)
+        OWLOntology timeOntology = new OWLOntology(new Uri("ex:timeOnt"));
+        timeOntology.DeclareAssertionAxiom(new OWLClassAssertion(RDFVocabulary.TIME.INSTANT.ToEntity<OWLClass>(), new OWLNamedIndividual(new RDFResource("ex:inst"))));
+        timeOntology.DeclareAssertionAxiom(new OWLClassAssertion(RDFVocabulary.TIME.GENERAL_DATETIME_DESCRIPTION.ToEntity<OWLClass>(), new OWLNamedIndividual(new RDFResource("ex:instDesc"))));
+        timeOntology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(RDFVocabulary.TIME.IN_DATETIME.ToEntity<OWLObjectProperty>(), new OWLNamedIndividual(new RDFResource("ex:inst")), new OWLNamedIndividual(new RDFResource("ex:instDesc"))));
+        timeOntology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(RDFVocabulary.TIME.HAS_TRS.ToEntity<OWLObjectProperty>(), new OWLNamedIndividual(new RDFResource("ex:instDesc")), new OWLNamedIndividual(TIMECalendarReferenceSystem.Julian)));
+        timeOntology.DeclareAssertionAxiom(new OWLDataPropertyAssertion(RDFVocabulary.TIME.YEAR.ToEntity<OWLDataProperty>(), new OWLNamedIndividual(new RDFResource("ex:instDesc")), new OWLLiteral(new RDFTypedLiteral("2021", RDFModelEnums.RDFDatatypes.XSD_INTEGER))));
+        timeOntology.DeclareAssertionAxiom(new OWLDataPropertyAssertion(RDFVocabulary.TIME.MONTH.ToEntity<OWLDataProperty>(), new OWLNamedIndividual(new RDFResource("ex:instDesc")), new OWLLiteral(new RDFTypedLiteral("7", RDFModelEnums.RDFDatatypes.XSD_INTEGER))));
+        timeOntology.DeclareAssertionAxiom(new OWLDataPropertyAssertion(RDFVocabulary.TIME.DAY.ToEntity<OWLDataProperty>(), new OWLNamedIndividual(new RDFResource("ex:instDesc")), new OWLLiteral(new RDFTypedLiteral("7", RDFModelEnums.RDFDatatypes.XSD_INTEGER))));
+
+        TIMECoordinate gregorianCoordinate = timeOntology.GetCoordinateOfInstant(new RDFResource("ex:inst"));
+
+        Assert.AreEqual(2021, gregorianCoordinate.Year);
+        Assert.AreEqual(7, gregorianCoordinate.Month);
+        Assert.AreEqual(20, gregorianCoordinate.Day);
+    }
+
+    [TestMethod]
+    public void ShouldThrowExceptionOnGettingInstantCoordinateInCalendarWithoutEpoch()
+    {
+        //A calendar without epoch has no place on the Julian Date: a Gregorian date cannot be told in it
+        OWLOntology timeOntology = new OWLOntology(new Uri("ex:timeOnt"));
+        timeOntology.DeclareInstantFeature(new RDFResource("ex:feat"), new TIMEInstant(new RDFResource("ex:inst"), new DateTime(2021, 7, 20, 0, 0, 0, DateTimeKind.Utc)));
+        TIMECalendarReferenceSystem calendarWithoutEpoch = new TIMECalendarReferenceSystem(
+            new RDFResource("ex:CalendarWithoutEpoch"), new TIMECalendarReferenceSystemMetrics(100, 100, 50, 10, [20, 20, 12, 18]));
+
+        Assert.ThrowsExactly<OWLException>(() => _ = timeOntology.GetCoordinateOfInstant(new RDFResource("ex:inst"), calendarWithoutEpoch));
+    }
+
+    [TestMethod]
+    public void ShouldGetExtremesOfIntervalsFromAllenRelationsAssertedOnEitherSide()
+    {
+        //The harvest ends on 10 October 2015; the drying, the cask ageing and the bottle rest have no date of their own
+        OWLOntology timeOntology = new OWLOntology(new Uri("ex:timeOnt"));
+        timeOntology.DeclareIntervalFeature(new RDFResource("ex:feat"), new TIMEInterval(new RDFResource("ex:harvest"),
+            new TIMEInstant(new RDFResource("ex:harvestBeginning"), new DateTime(2015, 9, 20, 0, 0, 0, DateTimeKind.Utc)),
+            new TIMEInstant(new RDFResource("ex:harvestEnd"), new DateTime(2015, 10, 10, 0, 0, 0, DateTimeKind.Utc))));
+
+        //The harvest meets the drying: the assertion stands on the harvest, the beginning is asked of the drying
+        timeOntology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(RDFVocabulary.TIME.INTERVAL_MEETS.ToEntity<OWLObjectProperty>(),
+            new OWLNamedIndividual(new RDFResource("ex:harvest")), new OWLNamedIndividual(new RDFResource("ex:drying"))));
+
+        //The drying starts the ageing: the assertion stands on the drying, the beginning is asked of the ageing
+        timeOntology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(RDFVocabulary.TIME.INTERVAL_STARTS.ToEntity<OWLObjectProperty>(),
+            new OWLNamedIndividual(new RDFResource("ex:drying")), new OWLNamedIndividual(new RDFResource("ex:ageing"))));
+
+        //The harvest is met by the bottle rest of the previous vintage: the assertion stands on the harvest, the end is asked of the rest
+        timeOntology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(RDFVocabulary.TIME.INTERVAL_MET_BY.ToEntity<OWLObjectProperty>(),
+            new OWLNamedIndividual(new RDFResource("ex:harvest")), new OWLNamedIndividual(new RDFResource("ex:previousRest"))));
+
+        TIMECoordinate dryingBeginning = timeOntology.GetBeginningOfInterval(new RDFResource("ex:drying"));
+        TIMECoordinate ageingBeginning = timeOntology.GetBeginningOfInterval(new RDFResource("ex:ageing"));
+        TIMECoordinate previousRestEnd = timeOntology.GetEndOfInterval(new RDFResource("ex:previousRest"));
+
+        Assert.AreEqual(10, dryingBeginning.Day);
+        Assert.AreEqual(10, ageingBeginning.Day);
+        Assert.AreEqual(20, previousRestEnd.Day);
+        Assert.AreEqual(9, previousRestEnd.Month);
+    }
+
+    [TestMethod]
+    public void ShouldReadBackPositionalUncertainty()
+    {
+        //The uncertainty written with the position comes back with it, as a duration with its unit
+        OWLOntology timeOntology = new OWLOntology(TestOntology) { IRI = "ex:timeOnt" };
+        TIMEInstantPosition position = new TIMEInstantPosition(new RDFResource("ex:pos"), TIMEPositionReferenceSystem.Unix, 1000)
+        {
+            PositionalUncertainty = new TIMEIntervalDuration(new RDFResource("ex:unc"), TIMEUnit.Second, 5)
+        };
+        timeOntology.DeclareInstantFeature(new RDFResource("ex:feat"), new TIMEInstant(new RDFResource("ex:inst"), position));
+
+        TIMEInstant timeInstant = (TIMEInstant)timeOntology.GetTemporalFeature(new RDFResource("ex:feat")).Single();
+
+        Assert.IsNotNull(timeInstant.Position.PositionalUncertainty);
+        Assert.AreEqual(5, timeInstant.Position.PositionalUncertainty.Value);
+        Assert.IsTrue(timeInstant.Position.PositionalUncertainty.UnitType.Equals(TIMEUnit.Second));
+    }
+
+    [TestMethod]
+    public void ShouldWidenIntervalByPositionalUncertaintyOfItsExtremes()
+    {
+        //An interval from day 10 to day 20 of 1970 on the Unix scale, each extreme known within 2 days
+        OWLOntology timeOntology = new OWLOntology(TestOntology) { IRI = "ex:timeOnt" };
+        timeOntology.DeclareIntervalFeature(new RDFResource("ex:feat"), new TIMEInterval(new RDFResource("ex:intv"),
+            new TIMEInstant(new RDFResource("ex:beginning"), new TIMEInstantPosition(new RDFResource("ex:beginningPos"), TIMEPositionReferenceSystem.Unix, 864000)
+                { PositionalUncertainty = new TIMEIntervalDuration(new RDFResource("ex:beginningUnc"), TIMEUnit.Day, 2) }),
+            new TIMEInstant(new RDFResource("ex:end"), new TIMEInstantPosition(new RDFResource("ex:endPos"), TIMEPositionReferenceSystem.Unix, 1728000)
+                { PositionalUncertainty = new TIMEIntervalDuration(new RDFResource("ex:endUnc"), TIMEUnit.Day, 2) })));
+
+        TIMECoordinate beginning = timeOntology.GetBeginningOfInterval(new RDFResource("ex:intv"));
+        TIMECoordinate end = timeOntology.GetEndOfInterval(new RDFResource("ex:intv"));
+        TIMEExtent extent = timeOntology.GetExtentOfInterval(new RDFResource("ex:intv"));
+
+        //The interval holds the whole grey zone: it begins 2 days earlier and ends 2 days later
+        Assert.AreEqual(1970, beginning.Year);
+        Assert.AreEqual(1, beginning.Month);
+        Assert.AreEqual(9, beginning.Day);
+        Assert.AreEqual(23, end.Day);
+        Assert.AreEqual(14, extent.Days);
+    }
+
+    [TestMethod]
+    public void ShouldIgnoreDurationWithoutNumericDuration()
+    {
+        //A time:Duration without time:numericDuration says nothing: the extent comes from the extremes of the interval
+        OWLOntology timeOntology = new OWLOntology(new Uri("ex:timeOnt"));
+        timeOntology.DeclareIntervalFeature(new RDFResource("ex:feat"), new TIMEInterval(new RDFResource("ex:intv"),
+            new TIMEInstant(new RDFResource("ex:beginning"), new DateTime(2021, 7, 1, 0, 0, 0, DateTimeKind.Utc)),
+            new TIMEInstant(new RDFResource("ex:end"), new DateTime(2021, 7, 11, 0, 0, 0, DateTimeKind.Utc))));
+        timeOntology.DeclareAssertionAxiom(new OWLClassAssertion(RDFVocabulary.TIME.DURATION.ToEntity<OWLClass>(), new OWLNamedIndividual(new RDFResource("ex:dur"))));
+        timeOntology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(RDFVocabulary.TIME.HAS_DURATION.ToEntity<OWLObjectProperty>(), new OWLNamedIndividual(new RDFResource("ex:intv")), new OWLNamedIndividual(new RDFResource("ex:dur"))));
+        timeOntology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(RDFVocabulary.TIME.UNIT_TYPE.ToEntity<OWLObjectProperty>(), new OWLNamedIndividual(new RDFResource("ex:dur")), new OWLNamedIndividual(TIMEUnit.Day)));
+
+        TIMEExtent extent = timeOntology.GetExtentOfInterval(new RDFResource("ex:intv"));
+
+        Assert.AreEqual(10, extent.Days);
+    }
+
+    [TestMethod]
+    public void ShouldGetCoordinateOfInstantWithNominalPositionWrittenAsString()
+    {
+        //The era begins on 1 January 2000; an instant at its nominal position is written by the declarer as an xsd:string
+        OWLOntology timeOntology = new OWLOntology(TestOntology) { IRI = "ex:timeOnt" };
+        timeOntology.DeclareIntervalFeature(new RDFResource("ex:eraFeat"), new TIMEInterval(new RDFResource("ex:era"),
+            new TIMEInstant(new RDFResource("ex:eraBeginning"), new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+            new TIMEInstant(new RDFResource("ex:eraEnd"), new DateTime(2010, 1, 1, 0, 0, 0, DateTimeKind.Utc))));
+        timeOntology.DeclareInstantFeature(new RDFResource("ex:feat"), new TIMEInstant(new RDFResource("ex:inst"),
+            new TIMEInstantPosition(new RDFResource("ex:pos"), new RDFResource("ex:OrdinalTRS"), new RDFResource("ex:era"))));
+
+        TIMECoordinate coordinate = timeOntology.GetCoordinateOfInstant(new RDFResource("ex:inst"));
+
+        Assert.AreEqual(2000, coordinate.Year);
+        Assert.AreEqual(1, coordinate.Month);
+        Assert.AreEqual(1, coordinate.Day);
+    }
+
+    [TestMethod]
+    public void ShouldGetCoordinateOfInstantWithNominalPositionWrittenAsObjectProperty()
+    {
+        //The object assertion written up to 5.0.x is still read
+        OWLOntology timeOntology = new OWLOntology(TestOntology) { IRI = "ex:timeOnt" };
+        timeOntology.DeclareIntervalFeature(new RDFResource("ex:eraFeat"), new TIMEInterval(new RDFResource("ex:era"),
+            new TIMEInstant(new RDFResource("ex:eraBeginning"), new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc)),
+            new TIMEInstant(new RDFResource("ex:eraEnd"), new DateTime(2010, 1, 1, 0, 0, 0, DateTimeKind.Utc))));
+        timeOntology.DeclareAssertionAxiom(new OWLClassAssertion(RDFVocabulary.TIME.INSTANT.ToEntity<OWLClass>(), new OWLNamedIndividual(new RDFResource("ex:inst"))));
+        timeOntology.DeclareAssertionAxiom(new OWLClassAssertion(RDFVocabulary.TIME.TEMPORAL_POSITION.ToEntity<OWLClass>(), new OWLNamedIndividual(new RDFResource("ex:pos"))));
+        timeOntology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(RDFVocabulary.TIME.IN_TIME_POSITION.ToEntity<OWLObjectProperty>(), new OWLNamedIndividual(new RDFResource("ex:inst")), new OWLNamedIndividual(new RDFResource("ex:pos"))));
+        timeOntology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(RDFVocabulary.TIME.NOMINAL_POSITION.ToEntity<OWLObjectProperty>(), new OWLNamedIndividual(new RDFResource("ex:pos")), new OWLNamedIndividual(new RDFResource("ex:era"))));
+
+        TIMECoordinate coordinate = timeOntology.GetCoordinateOfInstant(new RDFResource("ex:inst"));
+
+        Assert.AreEqual(2000, coordinate.Year);
+        Assert.AreEqual(1, coordinate.Month);
+        Assert.AreEqual(1, coordinate.Day);
+    }
+
+    [TestMethod]
+    public void ShouldGetExtremesOfDateTimeIntervalFromItsDescription()
+    {
+        //July 2021, described to the month: it runs from the first day of July to the first day of August
+        OWLOntology timeOntology = new OWLOntology(new Uri("ex:timeOnt"));
+        timeOntology.DeclareAssertionAxiom(new OWLClassAssertion(RDFVocabulary.TIME.DATETIME_INTERVAL.ToEntity<OWLClass>(), new OWLNamedIndividual(new RDFResource("ex:july"))));
+        timeOntology.DeclareAssertionAxiom(new OWLClassAssertion(RDFVocabulary.TIME.GENERAL_DATETIME_DESCRIPTION.ToEntity<OWLClass>(), new OWLNamedIndividual(new RDFResource("ex:julyDesc"))));
+        timeOntology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(RDFVocabulary.TIME.HAS_DATETIME_DESCRIPTION.ToEntity<OWLObjectProperty>(), new OWLNamedIndividual(new RDFResource("ex:july")), new OWLNamedIndividual(new RDFResource("ex:julyDesc"))));
+        timeOntology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(RDFVocabulary.TIME.UNIT_TYPE.ToEntity<OWLObjectProperty>(), new OWLNamedIndividual(new RDFResource("ex:julyDesc")), new OWLNamedIndividual(TIMEUnit.Month)));
+        timeOntology.DeclareAssertionAxiom(new OWLDataPropertyAssertion(RDFVocabulary.TIME.YEAR.ToEntity<OWLDataProperty>(), new OWLNamedIndividual(new RDFResource("ex:julyDesc")), new OWLLiteral(new RDFTypedLiteral("2021", RDFModelEnums.RDFDatatypes.XSD_GYEAR))));
+        timeOntology.DeclareAssertionAxiom(new OWLDataPropertyAssertion(RDFVocabulary.TIME.MONTH.ToEntity<OWLDataProperty>(), new OWLNamedIndividual(new RDFResource("ex:julyDesc")), new OWLLiteral(new RDFTypedLiteral("--07", RDFModelEnums.RDFDatatypes.XSD_GMONTH))));
+
+        TIMECoordinate beginning = timeOntology.GetBeginningOfInterval(new RDFResource("ex:july"));
+        TIMECoordinate end = timeOntology.GetEndOfInterval(new RDFResource("ex:july"));
+        TIMEExtent extent = timeOntology.GetExtentOfInterval(new RDFResource("ex:july"));
+
+        Assert.AreEqual(2021, beginning.Year);
+        Assert.AreEqual(7, beginning.Month);
+        Assert.AreEqual(1, beginning.Day);
+        Assert.AreEqual(2021, end.Year);
+        Assert.AreEqual(8, end.Month);
+        Assert.AreEqual(1, end.Day);
+        Assert.AreEqual(31, extent.Days);
+    }
+
+    [TestMethod]
+    public void ShouldGetEndOfDateTimeIntervalFromFinestFieldWhenUnitTypeIsMissing()
+    {
+        //A description of the year 2020 alone, with no time:unitType: its shortest element is the year
+        OWLOntology timeOntology = new OWLOntology(new Uri("ex:timeOnt"));
+        timeOntology.DeclareAssertionAxiom(new OWLClassAssertion(RDFVocabulary.TIME.GENERAL_DATETIME_DESCRIPTION.ToEntity<OWLClass>(), new OWLNamedIndividual(new RDFResource("ex:yearDesc"))));
+        timeOntology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(RDFVocabulary.TIME.HAS_DATETIME_DESCRIPTION.ToEntity<OWLObjectProperty>(), new OWLNamedIndividual(new RDFResource("ex:year")), new OWLNamedIndividual(new RDFResource("ex:yearDesc"))));
+        timeOntology.DeclareAssertionAxiom(new OWLDataPropertyAssertion(RDFVocabulary.TIME.YEAR.ToEntity<OWLDataProperty>(), new OWLNamedIndividual(new RDFResource("ex:yearDesc")), new OWLLiteral(new RDFTypedLiteral("2020", RDFModelEnums.RDFDatatypes.XSD_GYEAR))));
+
+        TIMECoordinate end = timeOntology.GetEndOfInterval(new RDFResource("ex:year"));
+
+        Assert.AreEqual(2021, end.Year);
+        Assert.AreEqual(1, end.Month);
+        Assert.AreEqual(1, end.Day);
     }
     #endregion
 }

@@ -209,13 +209,13 @@ namespace OWLSharp.Extensions.TIME
                     new OWLNamedIndividual(timeInstant.Position),
                     new OWLNamedIndividual(timeInstant.Position.TRS)));
 
+                //OWL-TIME makes time:nominalPosition a string: it holds the IRI of the named interval, so that the reader can still place the instant on it
                 if (timeInstant.Position.IsNominal)
                 {
-                    ontology.DeclareEntity(new OWLNamedIndividual(timeInstant.Position.NominalValue));
-                    ontology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(
-                        RDFVocabulary.TIME.NOMINAL_POSITION.ToEntity<OWLObjectProperty>(),
+                    ontology.DeclareAssertionAxiom(new OWLDataPropertyAssertion(
+                        RDFVocabulary.TIME.NOMINAL_POSITION.ToEntity<OWLDataProperty>(),
                         new OWLNamedIndividual(timeInstant.Position),
-                        new OWLNamedIndividual(timeInstant.Position.NominalValue)));
+                        new OWLLiteral(new RDFTypedLiteral(timeInstant.Position.NominalValue.ToString(), RDFModelEnums.RDFDatatypes.XSD_STRING))));
                 }
                 else
                 {
@@ -411,57 +411,29 @@ namespace OWLSharp.Extensions.TIME
                 throw new OWLException($"Cannot get temporal dimension of feature because given '{nameof(featureURI)}' parameter is null");
             #endregion
 
-            //Temporary working variables
-            OWLObjectProperty hasTimeOP = RDFVocabulary.TIME.HAS_TIME.ToEntity<OWLObjectProperty>();
-            OWLClass timeInstantCLS = RDFVocabulary.TIME.INSTANT.ToEntity<OWLClass>();
-            OWLClass timeIntervalCLS = RDFVocabulary.TIME.INTERVAL.ToEntity<OWLClass>();
-            List<OWLDataPropertyAssertion> dtPropAsns = ontology.GetAssertionAxiomsOfType<OWLDataPropertyAssertion>();
-            List<OWLObjectPropertyAssertion> objPropAsns = OWLAssertionAxiomHelper.CalibrateObjectAssertions(ontology);
-            List<OWLObjectPropertyAssertion> hasTimeObjPropAsns = OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, hasTimeOP);
-
-            //Filter assertions compatible with "time:hasTime" object property
-            List<OWLObjectPropertyExpression> hasTimeObjPropExprs = ontology.GetSubObjectPropertiesOf(hasTimeOP)
-                                                                            .Union(ontology.GetEquivalentObjectProperties(hasTimeOP)).ToList();
-            foreach (OWLObjectPropertyExpression hasTimeObjPropExpr in hasTimeObjPropExprs)
-                hasTimeObjPropAsns.AddRange(OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, hasTimeObjPropExpr));
-
-            //Iterate these assertions to reconstruct the temporal extent of corresponding temporal entity
+            //The times of the feature, as instants and intervals with all the ontology says about them
             List<TIMEEntity> temporalExtentOfFeature = new List<TIMEEntity>();
-            foreach (OWLObjectPropertyAssertion hasTimeObjPropsAsn in hasTimeObjPropAsns.Where(asn => asn.SourceIndividualExpression.GetIRI().Equals(featureURI)))
+
+            //A missing ontology says nothing about the feature
+            if (ontology == null)
+                return temporalExtentOfFeature;
+
+            //The assertions are indexed once for the whole feature, however many instants and intervals it has
+            TIMEOntologyReader ontologyReader = new TIMEOntologyReader(ontology);
+
+            //time:hasTime leads to the times of the feature, through its sub-properties too (time:hasBeginning, time:hasEnd and those of the vocabulary)
+            foreach (RDFResource temporalEntityIRI in ontologyReader.GetRelatedIndividuals(featureURI, RDFVocabulary.TIME.HAS_TIME))
             {
-                //Detect if the temporal extent is a time instant
-                if (ontology.CheckIsIndividualOf(timeInstantCLS, hasTimeObjPropsAsn.TargetIndividualExpression))
-                {
-                    //Declare the discovered time instant
-                    TIMEInstant timeInstant = new TIMEInstant(hasTimeObjPropsAsn.TargetIndividualExpression.GetIRI());
+                //An individual asserted a time:Instant is rebuilt with every encoding of its position
+                if (ontologyReader.IsIndividualOf(temporalEntityIRI, RDFVocabulary.TIME.INSTANT))
+                    temporalExtentOfFeature.Add(ReadInstant(ontologyReader, temporalEntityIRI));
 
-                    //Analyze ontology to extract knowledge of the time instant
-                    FillValueOfInstant(ontology, timeInstant, dtPropAsns);
-                    FillDescriptionOfInstant(ontology, timeInstant, dtPropAsns, objPropAsns);
-                    FillPositionOfInstant(ontology, timeInstant, dtPropAsns, objPropAsns);
-
-                    //Collect the time instant
-                    temporalExtentOfFeature.Add(timeInstant);
-                }
-
-                //Detect if the temporal extent is a time interval
-                else if (ontology.CheckIsIndividualOf(timeIntervalCLS, hasTimeObjPropsAsn.TargetIndividualExpression))
-                {
-                    //Declare the discovered time interval
-                    TIMEInterval timeInterval = new TIMEInterval(hasTimeObjPropsAsn.TargetIndividualExpression.GetIRI());
-
-                    //Analyze ontology to extract knowledge of the time interval
-                    FillValueOfInterval(ontology, timeInterval, dtPropAsns);
-                    FillDescriptionOfInterval(ontology, timeInterval, dtPropAsns, objPropAsns);
-                    FillDurationOfInterval(ontology, timeInterval, dtPropAsns, objPropAsns);
-                    FillBeginningOfInterval(ontology, timeInterval, dtPropAsns, objPropAsns);
-                    FillEndOfInterval(ontology, timeInterval, dtPropAsns, objPropAsns);
-
-                    //Collect the time interval
-                    temporalExtentOfFeature.Add(timeInterval);
-                }
+                //An individual asserted a time:Interval is rebuilt with its length, its description and the extremes it asserts
+                else if (ontologyReader.IsIndividualOf(temporalEntityIRI, RDFVocabulary.TIME.INTERVAL))
+                    temporalExtentOfFeature.Add(ReadInterval(ontologyReader, temporalEntityIRI));
             }
 
+            //The times go back in the order the ontology asserts them
             return temporalExtentOfFeature;
         }
 
@@ -474,59 +446,17 @@ namespace OWLSharp.Extensions.TIME
             #region Guards
             if (timeInstantURI == null)
                 throw new OWLException($"Cannot get temporal coordinate of instant because given '{nameof(timeInstantURI)}' parameter is null");
-
             if (calendarTRS == null)
                 calendarTRS = TIMECalendarReferenceSystem.Gregorian;
             #endregion
 
-            //Temporary working variables
-            List<OWLDataPropertyAssertion> dtPropAsns = ontology.GetAssertionAxiomsOfType<OWLDataPropertyAssertion>();
-            List<OWLObjectPropertyAssertion> objPropAsns = OWLAssertionAxiomHelper.CalibrateObjectAssertions(ontology);
+            //A missing ontology places no instant
+            if (ontology == null)
+                return null;
 
-            //Declare the time instant
-            TIMEInstant timeInstant = new TIMEInstant(timeInstantURI);
-
-            //The time instant has been encoded in DateTime
-            FillValueOfInstant(ontology, timeInstant, dtPropAsns);
-            if (timeInstant.DateTime.HasValue)
-                return TIMEConverter.NormalizeCoordinate(new TIMECoordinate(timeInstant.DateTime.Value), calendarTRS);
-
-            //The time instant has been encoded in a structured 6-component description
-            FillDescriptionOfInstant(ontology, timeInstant, dtPropAsns, objPropAsns);
-            if (timeInstant.Description != null)
-                return TIMEConverter.NormalizeCoordinate(timeInstant.Description.Coordinate, calendarTRS);
-
-            //The time instant has been encoded in a nominal value or a numeric coordinate
-            FillPositionOfInstant(ontology, timeInstant, dtPropAsns, objPropAsns);
-            if (timeInstant.Position != null)
-            {
-                //Nominal position (e.g: Uri of a well-known interval, which is part of an ordinal TRS)
-                if (timeInstant.Position.IsNominal)
-                {
-                    TIMECoordinate nominalPositionCoordinate = GetBeginningOfInterval(ontology, timeInstant.Position.NominalValue, calendarTRS);
-                    if (nominalPositionCoordinate != null)
-                        return TIMEConverter.NormalizeCoordinate(nominalPositionCoordinate, calendarTRS);
-                }
-
-                //Numeric position (e.g: seconds elapsed from 1st January 1970, which describes Unix Epoch)
-                else
-                {
-                    #region Guards
-                    //We can proceed only if the detected TRS has been correctly registered into the TRS registry
-                    if (!TIMEReferenceSystemRegistry.ContainsTRS(timeInstant.Position.TRS))
-                        throw new OWLException($"Cannot get coordinate from instant because TRS '{timeInstant.Position.TRS}' is unknown. Please register it as a positional TRS into TIMEReferenceSystemRegistry.");
-                    if (TIMEReferenceSystemRegistry.Instance.TRS[timeInstant.Position.TRS.ToString()] is TIMECalendarReferenceSystem)
-                        throw new OWLException($"Cannot get coordinate from instant because TRS '{timeInstant.Position.TRS}' is required to be a positional TRS, instead it has been registered as a calendar TRS into TIMEReferenceSystemRegistry.");
-                    #endregion
-
-                    TIMEPositionReferenceSystem positionTRS = (TIMEPositionReferenceSystem)TIMEReferenceSystemRegistry.Instance.TRS[timeInstant.Position.TRS.ToString()];
-                    return TIMEConverter.NormalizeCoordinate(
-                             TIMEConverter.PositionToCoordinate(timeInstant.Position.NumericValue, positionTRS, calendarTRS), calendarTRS);
-                }
-            }
-
-            //In absence of a valid time instant encoding we simply cannot proceed
-            return null;
+            //The instant is rebuilt from one indexing of the assertions, then its most precise encoding gives the coordinate in the requested calendar
+            TIMEOntologyReader ontologyReader = new TIMEOntologyReader(ontology);
+            return ReadCoordinateOfInstant(ontologyReader, ReadInstant(ontologyReader, timeInstantURI), calendarTRS, new HashSet<long>());
         }
 
         /// <summary>
@@ -538,55 +468,51 @@ namespace OWLSharp.Extensions.TIME
             #region Guards
             if (timeIntervalURI == null)
                 throw new OWLException($"Cannot get temporal extent of interval because given '{nameof(timeIntervalURI)}' parameter is null");
-
             if (calendarTRS == null)
                 calendarTRS = TIMECalendarReferenceSystem.Gregorian;
             #endregion
 
-            //Temporary working variables
-            List<OWLDataPropertyAssertion> dtPropAsns = ontology.GetAssertionAxiomsOfType<OWLDataPropertyAssertion>();
-            List<OWLObjectPropertyAssertion> objPropAsns = OWLAssertionAxiomHelper.CalibrateObjectAssertions(ontology);
+            //A missing ontology measures no interval
+            if (ontology == null)
+                return null;
 
-            //Declare the time interval
+            //The interval is measured from one indexing of the assertions, whichever of its encodings gives the length
+            TIMEOntologyReader ontologyReader = new TIMEOntologyReader(ontology);
             TIMEInterval timeInterval = new TIMEInterval(timeIntervalURI);
 
-            //The time interval has been encoded in TimeSpan
-            FillValueOfInterval(ontology, timeInterval, dtPropAsns);
+            //An xsd:duration states the length outright
+            FillValueOfInterval(ontologyReader, timeInterval);
             if (timeInterval.TimeSpan.HasValue)
                 return TIMEConverter.NormalizeExtent(new TIMEExtent(timeInterval.TimeSpan.Value), calendarTRS);
 
-            //The time interval has been encoded in a structured 7-component description
-            FillDescriptionOfInterval(ontology, timeInterval, dtPropAsns, objPropAsns);
+            //A duration description states it field by field
+            FillDescriptionOfInterval(ontologyReader, timeInterval);
             if (timeInterval.Description != null)
                 return TIMEConverter.NormalizeExtent(timeInterval.Description.Extent, calendarTRS);
 
-            //The time interval has been encoded in a numeric duration extent
-            FillDurationOfInterval(ontology, timeInterval, dtPropAsns, objPropAsns);
+            //A numeric duration states it as an amount of one unit
+            FillDurationOfInterval(ontologyReader, timeInterval);
             if (timeInterval.Duration != null)
             {
                 #region Guards
-                //We can proceed only if the detected UnitType has been correctly registered into the UnitType registry
+                //The unit must be in the registry, which knows how much time it spans
                 if (!TIMEUnitTypeRegistry.ContainsUnitType(timeInterval.Duration.UnitType))
                     throw new OWLException($"Cannot get extent from interval because UnitType '{timeInterval.Duration.UnitType}' is unknown. Please register it into TIMEUnitTypeRegistry.");
                 #endregion
 
+                //The amount is spread over the fields of the requested calendar
                 TIMEUnit durationUnit = TIMEUnitTypeRegistry.Instance.UnitTypes[timeInterval.Duration.UnitType.ToString()];
                 return TIMEConverter.NormalizeExtent(
                         TIMEConverter.DurationToExtent(timeInterval.Duration.Value, durationUnit, calendarTRS), calendarTRS);
             }
 
-            //The time interval has been encoded in Beginning/End time instants
-            FillBeginningOfInterval(ontology, timeInterval, dtPropAsns, objPropAsns);
-            FillEndOfInterval(ontology, timeInterval, dtPropAsns, objPropAsns);
-            if (timeInterval.Beginning != null && timeInterval.End != null)
-            {
-                TIMECoordinate timeIntervalBeginning = GetCoordinateOfInstant(ontology, timeInterval.Beginning, calendarTRS);
-                TIMECoordinate timeIntervalEnd = GetCoordinateOfInstant(ontology, timeInterval.End, calendarTRS);
-                if (timeIntervalBeginning != null && timeIntervalEnd != null)
-                    return TIMEConverter.ExtentBetweenCoordinates(timeIntervalBeginning, timeIntervalEnd, calendarTRS);
-            }
+            //Otherwise the interval spans from its beginning to its end, wherever the ontology places them
+            TIMECoordinate beginningCoordinate = ReadExtremeCoordinate(ontologyReader, timeIntervalURI, true, calendarTRS);
+            TIMECoordinate endCoordinate = ReadExtremeCoordinate(ontologyReader, timeIntervalURI, false, calendarTRS);
+            if (beginningCoordinate != null && endCoordinate != null)
+                return TIMEConverter.ExtentBetweenCoordinates(beginningCoordinate, endCoordinate, calendarTRS);
 
-            //In absence of a valid time interval encoding we simply cannot proceed
+            //An interval with no length and no extremes the library can place has no extent
             return null;
         }
 
@@ -599,16 +525,12 @@ namespace OWLSharp.Extensions.TIME
             #region Guards
             if (timeIntervalURI == null)
                 throw new OWLException($"Cannot get beginning of interval because given '{nameof(timeIntervalURI)}' parameter is null");
-
             if (calendarTRS == null)
                 calendarTRS = TIMECalendarReferenceSystem.Gregorian;
             #endregion
 
-            //Temporary working variables
-            List<OWLDataPropertyAssertion> dtPropAsns = ontology.GetAssertionAxiomsOfType<OWLDataPropertyAssertion>();
-            List<OWLObjectPropertyAssertion> objPropAsns = OWLAssertionAxiomHelper.CalibrateObjectAssertions(ontology);
-
-            return GetBeginningOfIntervalInternal(ontology, timeIntervalURI, calendarTRS, dtPropAsns, objPropAsns, new Dictionary<long, RDFResource>());
+            //A missing ontology places no beginning; otherwise the beginning comes from one indexing of the assertions
+            return ontology == null ? null : ReadExtremeCoordinate(new TIMEOntologyReader(ontology), timeIntervalURI, true, calendarTRS);
         }
 
         /// <summary>
@@ -620,701 +542,741 @@ namespace OWLSharp.Extensions.TIME
             #region Guards
             if (timeIntervalURI == null)
                 throw new OWLException($"Cannot get end of interval because given '{nameof(timeIntervalURI)}' parameter is null");
-
             if (calendarTRS == null)
                 calendarTRS = TIMECalendarReferenceSystem.Gregorian;
             #endregion
 
-            //Temporary working variables
-            List<OWLDataPropertyAssertion> dtPropAsns = ontology.GetAssertionAxiomsOfType<OWLDataPropertyAssertion>();
-            List<OWLObjectPropertyAssertion> objPropAsns = OWLAssertionAxiomHelper.CalibrateObjectAssertions(ontology);
-
-            return GetEndOfIntervalInternal(ontology, timeIntervalURI, calendarTRS, dtPropAsns, objPropAsns, new Dictionary<long, RDFResource>());
+            //A missing ontology places no end; otherwise the end comes from one indexing of the assertions
+            return ontology == null ? null : ReadExtremeCoordinate(new TIMEOntologyReader(ontology), timeIntervalURI, false, calendarTRS);
         }
         #endregion
 
         #region Utilities
-        private static void FillValueOfInstant(OWLOntology ontology, TIMEInstant timeInstant, List<OWLDataPropertyAssertion> dtPropAsns)
+        /// <summary>
+        /// Reads the temporal knowledge of an ontology for one question, from one indexing of its assertions.
+        /// </summary>
+        /// <remarks>The reader lives as long as the question: a later question reads the ontology as it stands then.</remarks>
+        private sealed class TIMEOntologyReader
         {
-            //time:inXSDDateTimeStamp
-            OWLLiteral inXSDDateTimeStampLiteral = OWLAssertionAxiomHelper.SelectDataAssertionsByDPEX(dtPropAsns, RDFVocabulary.TIME.IN_XSD_DATETIMESTAMP.ToEntity<OWLDataProperty>())
-                                                                          .FirstOrDefault(asn => asn.IndividualExpression.GetIRI().Equals(timeInstant))?.Literal;
-            if (inXSDDateTimeStampLiteral?.GetLiteral() is RDFTypedLiteral inXSDDateTimeStampTLiteral
-                 && inXSDDateTimeStampTLiteral.Datatype.TargetDatatype.Equals(RDFModelEnums.RDFDatatypes.XSD_DATETIMESTAMP))
-            {
-                timeInstant.DateTime = XmlConvert.ToDateTime(inXSDDateTimeStampTLiteral.Value, XmlDateTimeSerializationMode.Utc);
-                return;
-            }
+            //The assertions of the ontology indexed by property: each index below reads only the assertions of the property it serves
+            private readonly OWLKnowledgeContext knowledgeContext;
 
-            //time:inXSDDateTime
-            OWLLiteral inXSDDateTimeLiteral = OWLAssertionAxiomHelper.SelectDataAssertionsByDPEX(dtPropAsns, RDFVocabulary.TIME.IN_XSD_DATETIME.ToEntity<OWLDataProperty>())
-                                                                     .FirstOrDefault(asn => asn.IndividualExpression.GetIRI().Equals(timeInstant))?.Literal;
-            if (inXSDDateTimeLiteral?.GetLiteral() is RDFTypedLiteral inXSDDateTimeTLiteral
-                 && inXSDDateTimeTLiteral.Datatype.TargetDatatype.Equals(RDFModelEnums.RDFDatatypes.XSD_DATETIME))
-            {
-                timeInstant.DateTime = XmlConvert.ToDateTime(inXSDDateTimeTLiteral.Value, XmlDateTimeSerializationMode.Utc);
-                return;
-            }
+            //The members of each class asked about so far, by class: recognizing an instant or an interval does not read the A-BOX again
+            private readonly Dictionary<long, HashSet<long>> classMembers = new Dictionary<long, HashSet<long>>();
 
-            //time:inXSDDate
-            OWLLiteral inXSDDateLiteral = OWLAssertionAxiomHelper.SelectDataAssertionsByDPEX(dtPropAsns, RDFVocabulary.TIME.IN_XSD_DATE.ToEntity<OWLDataProperty>())
-                                                                 .FirstOrDefault(asn => asn.IndividualExpression.GetIRI().Equals(timeInstant))?.Literal;
-            if (inXSDDateLiteral?.GetLiteral() is RDFTypedLiteral inXSDDateTLiteral
-                 && inXSDDateTLiteral.Datatype.TargetDatatype.Equals(RDFModelEnums.RDFDatatypes.XSD_DATE))
-            {
-                timeInstant.DateTime = XmlConvert.ToDateTime(inXSDDateTLiteral.Value, XmlDateTimeSerializationMode.Utc);
-                return;
-            }
+            //The individuals each individual reaches through an object property read from its subject, by property: a hop along a chain of intervals is a lookup
+            private readonly Dictionary<long, ILookup<long, RDFResource>> forwardRelations = new Dictionary<long, ILookup<long, RDFResource>>();
 
-            //time:inXSDgYearMonth
-            OWLLiteral inXSDGYearMonthLiteral = OWLAssertionAxiomHelper.SelectDataAssertionsByDPEX(dtPropAsns, RDFVocabulary.TIME.IN_XSD_GYEARMONTH.ToEntity<OWLDataProperty>())
-                                                                       .FirstOrDefault(asn => asn.IndividualExpression.GetIRI().Equals(timeInstant))?.Literal;
-            if (inXSDGYearMonthLiteral?.GetLiteral() is RDFTypedLiteral inXSDGYearMonthTLiteral
-                 && inXSDGYearMonthTLiteral.Datatype.TargetDatatype.Equals(RDFModelEnums.RDFDatatypes.XSD_GYEARMONTH))
-            {
-                timeInstant.DateTime = XmlConvert.ToDateTime(inXSDGYearMonthTLiteral.Value, XmlDateTimeSerializationMode.Utc);
-                return;
-            }
+            //The same relations read from their object, by property, for the Allen relations asserted on the other interval
+            private readonly Dictionary<long, ILookup<long, RDFResource>> backwardRelations = new Dictionary<long, ILookup<long, RDFResource>>();
 
-            //time:inXSDgYear
-            OWLLiteral inXSDGYearLiteral = OWLAssertionAxiomHelper.SelectDataAssertionsByDPEX(dtPropAsns, RDFVocabulary.TIME.IN_XSD_GYEAR.ToEntity<OWLDataProperty>())
-                                                                  .FirstOrDefault(asn => asn.IndividualExpression.GetIRI().Equals(timeInstant))?.Literal;
-            if (inXSDGYearLiteral?.GetLiteral() is RDFTypedLiteral inXSDGYearTLiteral
-                 && inXSDGYearTLiteral.Datatype.TargetDatatype.Equals(RDFModelEnums.RDFDatatypes.XSD_GYEAR))
+            //The literals of each individual for a data property, by property
+            private readonly Dictionary<long, ILookup<long, RDFLiteral>> dataValues = new Dictionary<long, ILookup<long, RDFLiteral>>();
+
+            /// <summary>
+            /// Prepares the reading of the given ontology.
+            /// </summary>
+            internal TIMEOntologyReader(OWLOntology ontology)
+                //Nothing is read yet: each property and each class is indexed when a question first needs it
+                => knowledgeContext = new OWLKnowledgeContext(ontology);
+
+            /// <summary>
+            /// Tells whether the given individual is a member of the given class, asserted or entailed through the T-BOX.
+            /// </summary>
+            internal bool IsIndividualOf(RDFResource individual, RDFResource owlClass)
             {
-                timeInstant.DateTime = XmlConvert.ToDateTime(inXSDGYearTLiteral.Value, XmlDateTimeSerializationMode.Utc);
-            }
-        }
-        private static void FillDescriptionOfInstant(OWLOntology ontology, TIMEInstant timeInstant, List<OWLDataPropertyAssertion> dtPropAsns, List<OWLObjectPropertyAssertion> objPropAsns)
-        {
-            #region Utilities
-            RDFResource GetTRSOfInstantDescription(RDFResource dateTimeDescriptionURI)
-            {
-                RDFResource trs = OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, RDFVocabulary.TIME.HAS_TRS.ToEntity<OWLObjectProperty>())
-                                   .FirstOrDefault(opAsn => opAsn.SourceIndividualExpression.GetIRI().Equals(dateTimeDescriptionURI))?.TargetIndividualExpression.GetIRI();
-                //Default to Gregorian if this required information is not provided
-                return trs ?? TIMECalendarReferenceSystem.Gregorian;
-            }
-            RDFResource GetUnitTypeOfInstantDescription(RDFResource dateTimeDescriptionURI)
-            {
-                RDFResource unitType = OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, RDFVocabulary.TIME.UNIT_TYPE.ToEntity<OWLObjectProperty>())
-                                        .FirstOrDefault(opAsn => opAsn.SourceIndividualExpression.GetIRI().Equals(dateTimeDescriptionURI))?.TargetIndividualExpression.GetIRI();
-                //Default to Gregorian if this required information is not provided
-                return unitType ?? TIMEUnit.Second;
-            }
-            double? GetYearOfInstantDescription(RDFResource dateTimeDescriptionURI)
-            {
-                OWLLiteral yearPM = OWLAssertionAxiomHelper.SelectDataAssertionsByDPEX(dtPropAsns, RDFVocabulary.TIME.YEAR.ToEntity<OWLDataProperty>())
-                                     .FirstOrDefault(asn => asn.IndividualExpression.GetIRI().Equals(dateTimeDescriptionURI))?.Literal;
-                if (yearPM?.GetLiteral() is RDFTypedLiteral yearTL)
+                //The members of a class are worked out at its first test, then each test is a lookup
+                if (!classMembers.TryGetValue(owlClass.PatternMemberID, out HashSet<long> memberIDs))
                 {
-                    //xsd:gYear
-                    if (yearTL.Datatype.TargetDatatype.Equals(RDFModelEnums.RDFDatatypes.XSD_GYEAR))
-                    {
-                        DateTime yearDT = XmlConvert.ToDateTime(yearTL.Value, XmlDateTimeSerializationMode.Utc);
-                        return Convert.ToDouble(yearDT.Year);
-                    }
-
-                    //time:generalYear or numeric literals
-                    if (yearTL.Datatype.TargetDatatype.Equals(RDFModelEnums.RDFDatatypes.TIME_GENERALYEAR) || yearTL.HasDecimalDatatype())
-                        return Convert.ToDouble(yearTL.Value, CultureInfo.InvariantCulture);
+                    memberIDs = new HashSet<long>(OWLAssertionAxiomHelper.GetIndividualsOf(knowledgeContext.Ontology, owlClass.ToEntity<OWLClass>(), true, knowledgeContext)
+                                                                         .Select(member => member.GetIRI().PatternMemberID));
+                    classMembers.Add(owlClass.PatternMemberID, memberIDs);
                 }
-                return null;
-            }
-            double? GetMonthOfInstantDescription(RDFResource dateTimeDescriptionURI)
-            {
-                OWLLiteral monthPM = OWLAssertionAxiomHelper.SelectDataAssertionsByDPEX(dtPropAsns, RDFVocabulary.TIME.MONTH.ToEntity<OWLDataProperty>())
-                                      .FirstOrDefault(asn => asn.IndividualExpression.GetIRI().Equals(dateTimeDescriptionURI))?.Literal;
-                if (monthPM?.GetLiteral() is RDFTypedLiteral monthTL)
-                {
-                    switch (monthTL.Datatype.TargetDatatype)
-                    {
-                        //xsd:gMonth
-                        case RDFModelEnums.RDFDatatypes.XSD_GMONTH:
-                            {
-                                DateTime monthDT = XmlConvert.ToDateTime(monthTL.Value, XmlDateTimeSerializationMode.Utc);
-                                return Convert.ToDouble(monthDT.Month);
-                            }
-                        //time:generalMonth
-                        case RDFModelEnums.RDFDatatypes.TIME_GENERALMONTH:
-                            return Convert.ToDouble(monthTL.Value.Replace("--", string.Empty), CultureInfo.InvariantCulture);
-                    }
 
-                    //numeric literals
-                    if (monthTL.HasDecimalDatatype())
-                        return Convert.ToDouble(monthTL.Value, CultureInfo.InvariantCulture);
+                //The individual must be a member of the class: the range of a property of OWL-TIME never stands for its type
+                return memberIDs.Contains(individual.PatternMemberID);
+            }
+
+            /// <summary>
+            /// Gives the individuals the given one is related to through the given object property, read from its subject or from its object.
+            /// </summary>
+            internal List<RDFResource> GetRelatedIndividuals(RDFResource individual, RDFResource objectProperty, bool readBackwards=false)
+            {
+                //Each property is indexed in both directions at its first reading, then each reading is a lookup
+                Dictionary<long, ILookup<long, RDFResource>> relations = readBackwards ? backwardRelations : forwardRelations;
+                if (!relations.ContainsKey(objectProperty.PatternMemberID))
+                    IndexRelations(objectProperty);
+
+                //The related individuals, in the order of the assertions
+                return relations[objectProperty.PatternMemberID][individual.PatternMemberID].ToList();
+            }
+
+            /// <summary>
+            /// Gives the literal the given individual has for the given data property: null when it has none.
+            /// </summary>
+            internal RDFLiteral GetLiteral(RDFResource individual, RDFResource dataProperty)
+            {
+                //Each data property is indexed by individual at its first reading, then each reading is a lookup
+                if (!dataValues.TryGetValue(dataProperty.PatternMemberID, out ILookup<long, RDFLiteral> literalsByIndividual))
+                {
+                    literalsByIndividual = knowledgeContext.GetDataAssertions(dataProperty.ToEntity<OWLDataProperty>())
+                                                           .ToLookup(assertion => assertion.IndividualExpression.GetIRI().PatternMemberID, assertion => assertion.Literal.GetLiteral());
+                    dataValues.Add(dataProperty.PatternMemberID, literalsByIndividual);
                 }
-                return null;
+
+                //OWL-TIME allows one value per individual for the properties the library reads: the first one found stands for it
+                return literalsByIndividual[individual.PatternMemberID].FirstOrDefault();
             }
-            double? GetDayOfInstantDescription(RDFResource dateTimeDescriptionURI)
+
+            /// <summary>
+            /// Gives the number the given individual has for the given data property: null when it has none.
+            /// </summary>
+            internal double? GetNumber(RDFResource individual, RDFResource dataProperty)
+                //A value of another datatype is no quantity: it counts as absent
+                => GetLiteral(individual, dataProperty) is RDFTypedLiteral typedLiteral && typedLiteral.HasDecimalDatatype()
+                    ? ParseNumber(typedLiteral.Value, individual, dataProperty) : null;
+
+            /// <summary>
+            /// Indexes the assertions stating the given object property by the individual on each of their sides.
+            /// </summary>
+            private void IndexRelations(RDFResource objectProperty)
             {
-                OWLLiteral dayPM = OWLAssertionAxiomHelper.SelectDataAssertionsByDPEX(dtPropAsns, RDFVocabulary.TIME.DAY.ToEntity<OWLDataProperty>())
-                                    .FirstOrDefault(asn => asn.IndividualExpression.GetIRI().Equals(dateTimeDescriptionURI))?.Literal;
-                if (dayPM?.GetLiteral() is RDFTypedLiteral dayTL)
+                //The pairs of related individuals, subject first, each pair once however many assertions state it
+                List<RDFResource[]> relatedPairs = new List<RDFResource[]>();
+                HashSet<string> relatedPairKeys = new HashSet<string>();
+
+                //A vocabulary may specialize a property of OWL-TIME: the assertions of its sub-properties and equivalent properties state it too
+                OWLObjectProperty owlProperty = objectProperty.ToEntity<OWLObjectProperty>();
+                foreach (OWLObjectPropertyExpression statingProperty in knowledgeContext.Ontology.GetSubObjectPropertiesOf(owlProperty)
+                                                                            .Union(knowledgeContext.Ontology.GetEquivalentObjectProperties(owlProperty))
+                                                                            .Prepend(owlProperty))
                 {
-                    switch (dayTL.Datatype.TargetDatatype)
+                    //ObjectInverseOf(P) under the property states it on the assertions of P read the other way round
+                    bool statesInverse = statingProperty is OWLObjectInverseOf;
+                    foreach (OWLObjectPropertyAssertion assertion in knowledgeContext.GetObjectAssertions(statingProperty))
                     {
-                        //xsd:gDay
-                        case RDFModelEnums.RDFDatatypes.XSD_GDAY:
-                            {
-                                DateTime dayDT = XmlConvert.ToDateTime(dayTL.Value, XmlDateTimeSerializationMode.Utc);
-                                return Convert.ToDouble(dayDT.Day);
-                            }
-                        //time:generalDay
-                        case RDFModelEnums.RDFDatatypes.TIME_GENERALDAY:
-                            return Convert.ToDouble(dayTL.Value.Replace("---", string.Empty), CultureInfo.InvariantCulture);
-                    }
-
-                    //numeric literals
-                    if (dayTL.HasDecimalDatatype())
-                        return Convert.ToDouble(dayTL.Value, CultureInfo.InvariantCulture);
-                }
-                return null;
-            }
-            double? GetHourOfInstantDescription(RDFResource dateTimeDescriptionURI)
-            {
-                OWLLiteral hourPM = OWLAssertionAxiomHelper.SelectDataAssertionsByDPEX(dtPropAsns, RDFVocabulary.TIME.HOUR.ToEntity<OWLDataProperty>())
-                                     .FirstOrDefault(asn => asn.IndividualExpression.GetIRI().Equals(dateTimeDescriptionURI))?.Literal;
-                if (hourPM?.GetLiteral() is RDFTypedLiteral hourTL && hourTL.HasDecimalDatatype())
-                    return Convert.ToDouble(hourTL.Value, CultureInfo.InvariantCulture);
-
-                return null;
-            }
-            double? GetMinuteOfInstantDescription(RDFResource dateTimeDescriptionURI)
-            {
-                OWLLiteral minutePM = OWLAssertionAxiomHelper.SelectDataAssertionsByDPEX(dtPropAsns, RDFVocabulary.TIME.MINUTE.ToEntity<OWLDataProperty>())
-                                       .FirstOrDefault(asn => asn.IndividualExpression.GetIRI().Equals(dateTimeDescriptionURI))?.Literal;
-                if (minutePM?.GetLiteral() is RDFTypedLiteral minuteTL && minuteTL.HasDecimalDatatype())
-                    return Convert.ToDouble(minuteTL.Value, CultureInfo.InvariantCulture);
-
-                return null;
-            }
-            double? GetSecondOfInstantDescription(RDFResource dateTimeDescriptionURI)
-            {
-                OWLLiteral secondPM = OWLAssertionAxiomHelper.SelectDataAssertionsByDPEX(dtPropAsns, RDFVocabulary.TIME.SECOND.ToEntity<OWLDataProperty>())
-                                       .FirstOrDefault(asn => asn.IndividualExpression.GetIRI().Equals(dateTimeDescriptionURI))?.Literal;
-                if (secondPM?.GetLiteral() is RDFTypedLiteral secondTL && secondTL.HasDecimalDatatype())
-                    return Convert.ToDouble(secondTL.Value, CultureInfo.InvariantCulture);
-
-                return null;
-            }
-            void FillTextualDecorators(TIMEInstantDescription timeInstantDescription)
-            {
-                //time:MonthOfYear
-                timeInstantDescription.Coordinate.Metadata.MonthOfYear =
-                    (OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, RDFVocabulary.TIME.MONTH_OF_YEAR.ToEntity<OWLObjectProperty>())
-                                            .FirstOrDefault(asn => asn.SourceIndividualExpression.GetIRI().Equals(timeInstantDescription))?.TargetIndividualExpression.GetIRI());
-
-                //time:DayOfYear
-                OWLLiteral dayOfYearPM = OWLAssertionAxiomHelper.SelectDataAssertionsByDPEX(dtPropAsns, RDFVocabulary.TIME.DAY_OF_YEAR.ToEntity<OWLDataProperty>())
-                                          .FirstOrDefault(asn => asn.IndividualExpression.GetIRI().Equals(timeInstantDescription))?.Literal;
-                if (dayOfYearPM?.GetLiteral() is RDFTypedLiteral dayOfYearTL && dayOfYearTL.HasDecimalDatatype())
-                    timeInstantDescription.Coordinate.Metadata.DayOfYear = Convert.ToUInt32(dayOfYearTL.Value, CultureInfo.InvariantCulture);
-
-                //time:DayOfWeek
-                timeInstantDescription.Coordinate.Metadata.DayOfWeek =
-                    (OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, RDFVocabulary.TIME.DAY_OF_WEEK.ToEntity<OWLObjectProperty>())
-                                            .FirstOrDefault(asn => asn.SourceIndividualExpression.GetIRI().Equals(timeInstantDescription))?.TargetIndividualExpression.GetIRI());
-            }
-            #endregion
-
-            //Temporary working variables
-            OWLObjectProperty inDateTimeOP = RDFVocabulary.TIME.IN_DATETIME.ToEntity<OWLObjectProperty>();
-            OWLClass timeGeneralDateTimeDescriptionCLS = RDFVocabulary.TIME.GENERAL_DATETIME_DESCRIPTION.ToEntity<OWLClass>();
-            List<OWLObjectPropertyAssertion> inDateTimeObjPropAsns = OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, inDateTimeOP);
-
-            //Filter assertions compatible with "time:inDateTime" object property
-            List<OWLObjectPropertyExpression> inDateTimeObjPropExprs = ontology.GetSubObjectPropertiesOf(inDateTimeOP)
-                                                                               .Union(ontology.GetEquivalentObjectProperties(inDateTimeOP)).ToList();
-            foreach (OWLObjectPropertyExpression inDateTimeObjPropExpr in inDateTimeObjPropExprs)
-                inDateTimeObjPropAsns.AddRange(OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, inDateTimeObjPropExpr));
-
-            //Iterate these assertions to reconstruct the temporal extent of corresponding temporal entity
-            List<TIMEInstantDescription> descriptionsOfTimeInstant = new List<TIMEInstantDescription>();
-            foreach (OWLObjectPropertyAssertion inDateTimeObjPropAsn in inDateTimeObjPropAsns.Where(asn => asn.SourceIndividualExpression.GetIRI().Equals(timeInstant)))
-            {
-                //Detect if the temporal extent is a general datetime description
-                if (ontology.CheckIsIndividualOf(timeGeneralDateTimeDescriptionCLS, inDateTimeObjPropAsn.TargetIndividualExpression))
-                {
-                    //Declare the discovered time instant description
-                    RDFResource inDateTimeObjPropAsnTargetIRI = inDateTimeObjPropAsn.TargetIndividualExpression.GetIRI();
-                    RDFResource trs = GetTRSOfInstantDescription(inDateTimeObjPropAsnTargetIRI);
-                    RDFResource unitType = GetUnitTypeOfInstantDescription(inDateTimeObjPropAsnTargetIRI);
-                    double? year = GetYearOfInstantDescription(inDateTimeObjPropAsnTargetIRI);
-                    double? month = GetMonthOfInstantDescription(inDateTimeObjPropAsnTargetIRI);
-                    double? day = GetDayOfInstantDescription(inDateTimeObjPropAsnTargetIRI);
-                    double? hour = GetHourOfInstantDescription(inDateTimeObjPropAsnTargetIRI);
-                    double? minute = GetMinuteOfInstantDescription(inDateTimeObjPropAsnTargetIRI);
-                    double? second = GetSecondOfInstantDescription(inDateTimeObjPropAsnTargetIRI);
-                    TIMECoordinate timeInstantCoordinate = new TIMECoordinate(
-                        year, month, day, hour, minute, second, new TIMECoordinateMetadata(trs, unitType));
-                    TIMEInstantDescription timeInstantDescription = new TIMEInstantDescription(inDateTimeObjPropAsnTargetIRI, timeInstantCoordinate);
-                    FillTextualDecorators(timeInstantDescription);
-
-                    descriptionsOfTimeInstant.Add(timeInstantDescription);
-                }
-            }
-            timeInstant.Description = descriptionsOfTimeInstant.FirstOrDefault();
-        }
-        private static void FillPositionOfInstant(OWLOntology ontology, TIMEInstant timeInstant, List<OWLDataPropertyAssertion> dtPropAsns, List<OWLObjectPropertyAssertion> objPropAsns)
-        {
-            #region Utilities
-            RDFResource GetTRSOfPosition(RDFResource temporalExtentURI)
-            {
-                RDFResource trs = OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, RDFVocabulary.TIME.HAS_TRS.ToEntity<OWLObjectProperty>())
-                                   .FirstOrDefault(opAsn => opAsn.SourceIndividualExpression.GetIRI().Equals(temporalExtentURI))?.TargetIndividualExpression.GetIRI();
-                //Default to Gregorian if this required information is not provided
-                return trs ?? TIMECalendarReferenceSystem.Gregorian;
-            }
-            double? GetNumericValueOfPosition(RDFResource temporalExtentURI)
-            {
-                OWLLiteral numericPositionPM = OWLAssertionAxiomHelper.SelectDataAssertionsByDPEX(dtPropAsns, RDFVocabulary.TIME.NUMERIC_POSITION.ToEntity<OWLDataProperty>())
-                                                .FirstOrDefault(asn => asn.IndividualExpression.GetIRI().Equals(temporalExtentURI))?.Literal;
-                if (numericPositionPM?.GetLiteral() is RDFTypedLiteral numericPositionTL && numericPositionTL.HasDecimalDatatype())
-                    return Convert.ToDouble(numericPositionTL.Value, CultureInfo.InvariantCulture);
-
-                return null;
-            }
-            RDFResource GetNominalValueOfPosition(RDFResource temporalExtentURI)
-            {
-                RDFResource nominalPosition = OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, RDFVocabulary.TIME.NOMINAL_POSITION.ToEntity<OWLObjectProperty>())
-                                               .FirstOrDefault(opAsn => opAsn.SourceIndividualExpression.GetIRI().Equals(temporalExtentURI))?.TargetIndividualExpression.GetIRI();
-                return nominalPosition;
-            }
-            RDFResource GetUncertaintyOfPosition(RDFResource temporalExtentURI)
-            {
-                RDFResource positionalUncertainty = OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, RDFVocabulary.TIME.THORS.POSITIONAL_UNCERTAINTY.ToEntity<OWLObjectProperty>())
-                                                     .FirstOrDefault(opAsn => opAsn.SourceIndividualExpression.GetIRI().Equals(temporalExtentURI))?.TargetIndividualExpression.GetIRI();
-                return positionalUncertainty;
-            }
-            #endregion
-
-            //Temporary working variables
-            OWLObjectProperty inTimePositionOP = RDFVocabulary.TIME.IN_TIME_POSITION.ToEntity<OWLObjectProperty>();
-            OWLClass temporalPositionCLS = RDFVocabulary.TIME.TEMPORAL_POSITION.ToEntity<OWLClass>();
-            List<OWLObjectPropertyAssertion> inTimePositionObjPropAsns = OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, inTimePositionOP);
-
-            //Filter assertions compatible with "time:inTimePosition" object property
-            List<OWLObjectPropertyExpression> inTimePositionObjPropExprs = ontology.GetSubObjectPropertiesOf(inTimePositionOP)
-                                                                                   .Union(ontology.GetEquivalentObjectProperties(inTimePositionOP)).ToList();
-            foreach (OWLObjectPropertyExpression inTimePositionObjPropExpr in inTimePositionObjPropExprs)
-                inTimePositionObjPropAsns.AddRange(OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, inTimePositionObjPropExpr));
-
-            //Iterate these assertions to reconstruct the temporal extent of corresponding temporal entity
-            List<TIMEInstantPosition> positionsOfTimeInstant = new List<TIMEInstantPosition>();
-            foreach (OWLObjectPropertyAssertion inTimePositionObjPropAsn in inTimePositionObjPropAsns.Where(asn => asn.SourceIndividualExpression.GetIRI().Equals(timeInstant)))
-            {
-                //Detect if the temporal extent is a temporal position
-                if (ontology.CheckIsIndividualOf(temporalPositionCLS, inTimePositionObjPropAsn.TargetIndividualExpression))
-                {
-                    //Declare the discovered time position (numeric VS nominal)
-                    RDFResource inTimePositionObjPropAsnTargetIRI = inTimePositionObjPropAsn.TargetIndividualExpression.GetIRI();
-                    RDFResource positionTRS = GetTRSOfPosition(inTimePositionObjPropAsnTargetIRI);
-                    if (positionTRS != null)
-                    {
-                        TIMEInstantPosition timeInstantPosition = null;
-
-                        //time:numericPosition
-                        double? numericPositionValue = GetNumericValueOfPosition(inTimePositionObjPropAsnTargetIRI);
-                        if (numericPositionValue.HasValue)
-                        {
-                            timeInstantPosition = new TIMEInstantPosition(inTimePositionObjPropAsnTargetIRI, positionTRS, numericPositionValue.Value);
-                        }
-
-                        //time:nominalPosition
-                        else
-                        {
-                            RDFResource nominalPositionValue = GetNominalValueOfPosition(inTimePositionObjPropAsnTargetIRI);
-                            if (nominalPositionValue != null)
-                                timeInstantPosition = new TIMEInstantPosition(inTimePositionObjPropAsnTargetIRI, positionTRS, nominalPositionValue);
-                        }
-
-                        if (timeInstantPosition != null)
-                        {
-                            //thors:positionalUncertainty
-                            RDFResource positionalUncertainty = GetUncertaintyOfPosition(inTimePositionObjPropAsnTargetIRI);
-                            if (positionalUncertainty != null)
-                            {
-                                TIMEInterval positionalUncertaintyInterval = new TIMEInterval(positionalUncertainty);
-                                FillDurationOfInterval(ontology, positionalUncertaintyInterval, dtPropAsns, objPropAsns);
-                                if (positionalUncertaintyInterval.Duration != null)
-                                    timeInstantPosition.PositionalUncertainty = positionalUncertaintyInterval.Duration;
-                            }
-
-                            positionsOfTimeInstant.Add(timeInstantPosition);
-                        }
+                        //The pair is taken in the direction of the property, so that its subject comes first
+                        RDFResource subjectIndividual = (statesInverse ? assertion.TargetIndividualExpression : assertion.SourceIndividualExpression).GetIRI();
+                        RDFResource objectIndividual = (statesInverse ? assertion.SourceIndividualExpression : assertion.TargetIndividualExpression).GetIRI();
+                        if (relatedPairKeys.Add($"{subjectIndividual.PatternMemberID}>{objectIndividual.PatternMemberID}"))
+                            relatedPairs.Add(new[] { subjectIndividual, objectIndividual });
                     }
                 }
-            }
-            timeInstant.Position = positionsOfTimeInstant.FirstOrDefault();
-        }
 
-        private static void FillValueOfInterval(OWLOntology ontology, TIMEInterval timeInterval, List<OWLDataPropertyAssertion> dtPropAsns)
-        {
-            //time:hasXSDDuration
-            OWLLiteral hasXSDDurationLiteral = OWLAssertionAxiomHelper.SelectDataAssertionsByDPEX(dtPropAsns, RDFVocabulary.TIME.HAS_XSD_DURATION.ToEntity<OWLDataProperty>())
-                                                .FirstOrDefault(asn => asn.IndividualExpression.GetIRI().Equals(timeInterval))?.Literal;
-            if (hasXSDDurationLiteral?.GetLiteral() is RDFTypedLiteral hasXSDDurationTLiteral
-                 && hasXSDDurationTLiteral.Datatype.TargetDatatype.Equals(RDFModelEnums.RDFDatatypes.XSD_DURATION))
-            {
-                timeInterval.TimeSpan = XmlConvert.ToTimeSpan(hasXSDDurationTLiteral.Value);
+                //The pairs are looked up from their subject when read forward, from their object when read backwards
+                forwardRelations.Add(objectProperty.PatternMemberID, relatedPairs.ToLookup(pair => pair[0].PatternMemberID, pair => pair[1]));
+                backwardRelations.Add(objectProperty.PatternMemberID, relatedPairs.ToLookup(pair => pair[1].PatternMemberID, pair => pair[0]));
             }
         }
-        private static void FillDescriptionOfInterval(OWLOntology ontology, TIMEInterval timeInterval, List<OWLDataPropertyAssertion> dtPropAsns, List<OWLObjectPropertyAssertion> objPropAsns)
+
+        /// <summary>
+        /// Rebuilds the given instant with every encoding of its position the ontology holds.
+        /// </summary>
+        private static TIMEInstant ReadInstant(TIMEOntologyReader ontologyReader, RDFResource timeInstantURI)
         {
-            #region Utilities
-            RDFResource GetTRSOfIntervalDescription(RDFResource durationDescriptionURI)
-            {
-                RDFResource trs = OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, RDFVocabulary.TIME.HAS_TRS.ToEntity<OWLObjectProperty>())
-                                                         .FirstOrDefault(opAsn => opAsn.SourceIndividualExpression.GetIRI().Equals(durationDescriptionURI))?.TargetIndividualExpression.GetIRI();
-                //Default to Gregorian if this required information is not provided
-                return trs ?? TIMECalendarReferenceSystem.Gregorian;
-            }
-            double? GetYearsOfIntervalDescription(RDFResource durationDescriptionURI)
-            {
-                OWLLiteral years = OWLAssertionAxiomHelper.SelectDataAssertionsByDPEX(dtPropAsns, RDFVocabulary.TIME.YEARS.ToEntity<OWLDataProperty>())
-                                                          .FirstOrDefault(asn => asn.IndividualExpression.GetIRI().Equals(durationDescriptionURI))?.Literal;
-                if (years?.GetLiteral() is RDFTypedLiteral yearsTL && yearsTL.HasDecimalDatatype())
-                    return Convert.ToDouble(yearsTL.Value, CultureInfo.InvariantCulture);
+            //The instant keeps its IRI, so that the rebuilt object stands for the individual of the ontology
+            TIMEInstant timeInstant = new TIMEInstant(timeInstantURI);
 
-                return null;
-            }
-            double? GetMonthsOfIntervalDescription(RDFResource durationDescriptionURI)
-            {
-                OWLLiteral months = OWLAssertionAxiomHelper.SelectDataAssertionsByDPEX(dtPropAsns, RDFVocabulary.TIME.MONTHS.ToEntity<OWLDataProperty>())
-                                                           .FirstOrDefault(asn => asn.IndividualExpression.GetIRI().Equals(durationDescriptionURI))?.Literal;
-                if (months?.GetLiteral() is RDFTypedLiteral monthsTL && monthsTL.HasDecimalDatatype())
-                    return Convert.ToDouble(monthsTL.Value, CultureInfo.InvariantCulture);
+            //An xsd value, a date-time description and a time position may all be there: each one is kept, the coordinate takes the most precise
+            FillValueOfInstant(ontologyReader, timeInstant);
+            FillDescriptionOfInstant(ontologyReader, timeInstant);
+            FillPositionOfInstant(ontologyReader, timeInstant);
 
-                return null;
-            }
-            double? GetWeeksOfIntervalDescription(RDFResource durationDescriptionURI)
-            {
-                OWLLiteral weeks = OWLAssertionAxiomHelper.SelectDataAssertionsByDPEX(dtPropAsns, RDFVocabulary.TIME.WEEKS.ToEntity<OWLDataProperty>())
-                                                          .FirstOrDefault(asn => asn.IndividualExpression.GetIRI().Equals(durationDescriptionURI))?.Literal;
-                if (weeks?.GetLiteral() is RDFTypedLiteral weeksTL && weeksTL.HasDecimalDatatype())
-                    return Convert.ToDouble(weeksTL.Value, CultureInfo.InvariantCulture);
-
-                return null;
-            }
-            double? GetDaysOfIntervalDescription(RDFResource durationDescriptionURI)
-            {
-                OWLLiteral days = OWLAssertionAxiomHelper.SelectDataAssertionsByDPEX(dtPropAsns, RDFVocabulary.TIME.DAYS.ToEntity<OWLDataProperty>())
-                                                         .FirstOrDefault(asn => asn.IndividualExpression.GetIRI().Equals(durationDescriptionURI))?.Literal;
-                if (days?.GetLiteral() is RDFTypedLiteral daysTL && daysTL.HasDecimalDatatype())
-                    return Convert.ToDouble(daysTL.Value, CultureInfo.InvariantCulture);
-
-                return null;
-            }
-            double? GetHoursOfIntervalDescription(RDFResource durationDescriptionURI)
-            {
-                OWLLiteral hours = OWLAssertionAxiomHelper.SelectDataAssertionsByDPEX(dtPropAsns, RDFVocabulary.TIME.HOURS.ToEntity<OWLDataProperty>())
-                                                          .FirstOrDefault(asn => asn.IndividualExpression.GetIRI().Equals(durationDescriptionURI))?.Literal;
-                if (hours?.GetLiteral() is RDFTypedLiteral hoursTL && hoursTL.HasDecimalDatatype())
-                    return Convert.ToDouble(hoursTL.Value, CultureInfo.InvariantCulture);
-
-                return null;
-            }
-            double? GetMinutesOfIntervalDescription(RDFResource durationDescriptionURI)
-            {
-                OWLLiteral minutes = OWLAssertionAxiomHelper.SelectDataAssertionsByDPEX(dtPropAsns, RDFVocabulary.TIME.MINUTES.ToEntity<OWLDataProperty>())
-                                                            .FirstOrDefault(asn => asn.IndividualExpression.GetIRI().Equals(durationDescriptionURI))?.Literal;
-                if (minutes?.GetLiteral() is RDFTypedLiteral minutesTL && minutesTL.HasDecimalDatatype())
-                    return Convert.ToDouble(minutesTL.Value, CultureInfo.InvariantCulture);
-
-                return null;
-            }
-            double? GetSecondsOfIntervalDescription(RDFResource durationDescriptionURI)
-            {
-                OWLLiteral seconds = OWLAssertionAxiomHelper.SelectDataAssertionsByDPEX(dtPropAsns, RDFVocabulary.TIME.SECONDS.ToEntity<OWLDataProperty>())
-                                                            .FirstOrDefault(asn => asn.IndividualExpression.GetIRI().Equals(durationDescriptionURI))?.Literal;
-                if (seconds?.GetLiteral() is RDFTypedLiteral secondsTL && secondsTL.HasDecimalDatatype())
-                    return Convert.ToDouble(secondsTL.Value, CultureInfo.InvariantCulture);
-
-                return null;
-            }
-            #endregion
-
-            //Temporary working variables
-            OWLObjectProperty hasDurationDescriptionOP = RDFVocabulary.TIME.HAS_DURATION_DESCRIPTION.ToEntity<OWLObjectProperty>();
-            OWLClass timeGeneralDurationDescriptionCLS = RDFVocabulary.TIME.GENERAL_DURATION_DESCRIPTION.ToEntity<OWLClass>();
-            List<OWLObjectPropertyAssertion> hasDurationDescriptionObjPropAsns = OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, hasDurationDescriptionOP);
-
-            //Filter assertions compatible with "time:hasDurationDescription" object property
-            List<OWLObjectPropertyExpression> hasDurationDescriptionObjPropExprs = ontology.GetSubObjectPropertiesOf(hasDurationDescriptionOP)
-                                                                                           .Union(ontology.GetEquivalentObjectProperties(hasDurationDescriptionOP)).ToList();
-            foreach (OWLObjectPropertyExpression hasDurationDescriptionObjPropExpr in hasDurationDescriptionObjPropExprs)
-                hasDurationDescriptionObjPropAsns.AddRange(OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, hasDurationDescriptionObjPropExpr));
-
-            //Iterate these assertions to reconstruct the temporal extent of corresponding temporal entity
-            List<TIMEIntervalDescription> descriptionsOfTimeInterval = new List<TIMEIntervalDescription>();
-            foreach (OWLObjectPropertyAssertion hasDurationDescriptionObjPropAsn in hasDurationDescriptionObjPropAsns.Where(asn => asn.SourceIndividualExpression.GetIRI().Equals(timeInterval)))
-            {
-                //Detect if the temporal extent is a general duration description
-                if (ontology.CheckIsIndividualOf(timeGeneralDurationDescriptionCLS, hasDurationDescriptionObjPropAsn.TargetIndividualExpression))
-                {
-                    //Declare the discovered time interval description
-                    RDFResource hasDurationDescriptionObjPropAsnTargetIRI = hasDurationDescriptionObjPropAsn.TargetIndividualExpression.GetIRI();
-                    RDFResource trs = GetTRSOfIntervalDescription(hasDurationDescriptionObjPropAsnTargetIRI);
-                    double? years = GetYearsOfIntervalDescription(hasDurationDescriptionObjPropAsnTargetIRI);
-                    double? months = GetMonthsOfIntervalDescription(hasDurationDescriptionObjPropAsnTargetIRI);
-                    double? weeks = GetWeeksOfIntervalDescription(hasDurationDescriptionObjPropAsnTargetIRI);
-                    double? days = GetDaysOfIntervalDescription(hasDurationDescriptionObjPropAsnTargetIRI);
-                    double? hours = GetHoursOfIntervalDescription(hasDurationDescriptionObjPropAsnTargetIRI);
-                    double? minutes = GetMinutesOfIntervalDescription(hasDurationDescriptionObjPropAsnTargetIRI);
-                    double? seconds = GetSecondsOfIntervalDescription(hasDurationDescriptionObjPropAsnTargetIRI);
-                    TIMEExtent timeIntervalLength = new TIMEExtent(
-                        years, months, weeks, days, hours, minutes, seconds, new TIMEExtentMetadata(trs));
-                    TIMEIntervalDescription timeIntervalDescription = new TIMEIntervalDescription(hasDurationDescriptionObjPropAsnTargetIRI, timeIntervalLength);
-
-                    descriptionsOfTimeInterval.Add(timeIntervalDescription);
-                }
-            }
-            timeInterval.Description = descriptionsOfTimeInterval.FirstOrDefault();
-        }
-        private static void FillDurationOfInterval(OWLOntology ontology, TIMEInterval timeInterval, List<OWLDataPropertyAssertion> dtPropAsns, List<OWLObjectPropertyAssertion> objPropAsns)
-        {
-            #region Utilities
-            RDFResource GetUnitTypeOfDuration(RDFResource temporalExtentURI)
-            {
-                RDFResource unitType = OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, RDFVocabulary.TIME.UNIT_TYPE.ToEntity<OWLObjectProperty>())
-                                                              .FirstOrDefault(opAsn => opAsn.SourceIndividualExpression.GetIRI().Equals(temporalExtentURI))?.TargetIndividualExpression.GetIRI();
-                //Default to Gregorian if this required information is not provided
-                return unitType ?? TIMEUnit.Second;
-            }
-            double GetValueOfDuration(RDFResource temporalExtentURI)
-            {
-                OWLLiteral numericDuration = OWLAssertionAxiomHelper.SelectDataAssertionsByDPEX(dtPropAsns, RDFVocabulary.TIME.NUMERIC_DURATION.ToEntity<OWLDataProperty>())
-                                                                    .FirstOrDefault(asn => asn.IndividualExpression.GetIRI().Equals(temporalExtentURI))?.Literal;
-                if (numericDuration?.GetLiteral() is RDFTypedLiteral numericDurationTL && numericDurationTL.HasDecimalDatatype())
-                    return Convert.ToDouble(numericDurationTL.Value, CultureInfo.InvariantCulture);
-
-                return 0;
-            }
-            #endregion
-
-            //Temporary working variables
-            OWLObjectProperty hasDurationOP = RDFVocabulary.TIME.HAS_DURATION.ToEntity<OWLObjectProperty>();
-            OWLObjectProperty positionalUncertaintyOP = RDFVocabulary.TIME.THORS.POSITIONAL_UNCERTAINTY.ToEntity<OWLObjectProperty>();
-            OWLClass durationCLS = new OWLClass(RDFVocabulary.TIME.DURATION);
-            List<OWLObjectPropertyAssertion> hasDurationObjPropAsns = OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, hasDurationOP)
-                                                                                             .Union(OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, positionalUncertaintyOP)).ToList();
-
-            //Filter assertions compatible with "time:hasDuration" object property
-            List<OWLObjectPropertyExpression> hasDurationObjPropExprs = ontology.GetSubObjectPropertiesOf(hasDurationOP)
-                                                                                .Union(ontology.GetEquivalentObjectProperties(hasDurationOP)).ToList();
-            //Filter assertions compatible with "thors:positionalUncertainty" object property
-            List<OWLObjectPropertyExpression> positionalUncertaintyObjPropExprs = ontology.GetSubObjectPropertiesOf(positionalUncertaintyOP)
-                                                                                          .Union(ontology.GetEquivalentObjectProperties(positionalUncertaintyOP)).ToList();
-            foreach (OWLObjectPropertyExpression hasDurationObjPropExpr in hasDurationObjPropExprs.Union(positionalUncertaintyObjPropExprs))
-                hasDurationObjPropAsns.AddRange(OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, hasDurationObjPropExpr));
-
-            //Iterate these assertions to reconstruct the temporal extent of corresponding temporal entity
-            List<TIMEIntervalDuration> durationsOfTimeInterval = new List<TIMEIntervalDuration>();
-            foreach (OWLObjectPropertyAssertion hasDurationObjPropAsn in hasDurationObjPropAsns.Where(asn => asn.SourceIndividualExpression.GetIRI().Equals(timeInterval)))
-            {
-                //Detect if the temporal extent is a temporal duration
-                if (ontology.CheckIsIndividualOf(durationCLS, hasDurationObjPropAsn.TargetIndividualExpression))
-                {
-                    //Declare the discovered time duration
-                    RDFResource hasDurationObjPropAsnTargetIRI = hasDurationObjPropAsn.TargetIndividualExpression.GetIRI();
-                    TIMEIntervalDuration timeIntervalDuration = new TIMEIntervalDuration(hasDurationObjPropAsnTargetIRI)
-                    {
-                        UnitType = GetUnitTypeOfDuration(hasDurationObjPropAsnTargetIRI),
-                        Value = GetValueOfDuration(hasDurationObjPropAsnTargetIRI)
-                    };
-                    durationsOfTimeInterval.Add(timeIntervalDuration);
-                }
-            }
-            timeInterval.Duration = durationsOfTimeInterval.FirstOrDefault();
-        }
-        private static void FillBeginningOfInterval(OWLOntology ontology, TIMEInterval timeInterval, List<OWLDataPropertyAssertion> dtPropAsns, List<OWLObjectPropertyAssertion> objPropAsns)
-        {
-            //Temporary working variables
-            OWLObjectProperty hasBeginningOP = RDFVocabulary.TIME.HAS_BEGINNING.ToEntity<OWLObjectProperty>();
-            OWLClass instantCLS = RDFVocabulary.TIME.INSTANT.ToEntity<OWLClass>();
-            List<OWLObjectPropertyAssertion> hasBeginningObjPropAsns = OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, hasBeginningOP);
-
-            //Filter assertions compatible with "time:hasBeginning" object property
-            List<OWLObjectPropertyExpression> hasBeginningObjPropExprs = ontology.GetSubObjectPropertiesOf(hasBeginningOP)
-                                                                                 .Union(ontology.GetEquivalentObjectProperties(hasBeginningOP)).ToList();
-            foreach (OWLObjectPropertyExpression hasBeginningObjPropExpr in hasBeginningObjPropExprs)
-                hasBeginningObjPropAsns.AddRange(OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, hasBeginningObjPropExpr));
-
-            //Iterate these assertions to reconstruct the temporal extent of corresponding temporal entity
-            List<TIMEInstant> beginningsOfTimeInterval = new List<TIMEInstant>();
-            foreach (OWLObjectPropertyAssertion hasBeginningObjPropAsn in hasBeginningObjPropAsns.Where(asn => asn.SourceIndividualExpression.GetIRI().Equals(timeInterval)))
-            {
-                //Detect if the temporal extent is a time instant
-                if (ontology.CheckIsIndividualOf(instantCLS, hasBeginningObjPropAsn.TargetIndividualExpression))
-                {
-                    //Declare the discovered time instant
-                    TIMEInstant beginningTimeInstant = new TIMEInstant(hasBeginningObjPropAsn.TargetIndividualExpression.GetIRI());
-
-                    //Analyze ontology to extract knowledge of the time instant
-                    FillValueOfInstant(ontology, beginningTimeInstant, dtPropAsns);
-                    FillDescriptionOfInstant(ontology, beginningTimeInstant, dtPropAsns, objPropAsns);
-                    FillPositionOfInstant(ontology, beginningTimeInstant, dtPropAsns, objPropAsns);
-
-                    //Collect the time instant
-                    beginningsOfTimeInterval.Add(beginningTimeInstant);
-                }
-            }
-            timeInterval.Beginning = beginningsOfTimeInterval.FirstOrDefault();
-        }
-        private static void FillEndOfInterval(OWLOntology ontology, TIMEInterval timeInterval, List<OWLDataPropertyAssertion> dtPropAsns, List<OWLObjectPropertyAssertion> objPropAsns)
-        {
-            //Temporary working variables
-            OWLObjectProperty hasEndOP = RDFVocabulary.TIME.HAS_END.ToEntity<OWLObjectProperty>();
-            OWLClass instantCLS = RDFVocabulary.TIME.INSTANT.ToEntity<OWLClass>();
-            List<OWLObjectPropertyAssertion> hasEndObjPropAsns = OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, hasEndOP);
-
-            //Filter assertions compatible with "time:hasEnd" object property
-            List<OWLObjectPropertyExpression> hasEndObjPropExprs = ontology.GetSubObjectPropertiesOf(hasEndOP)
-                                                                           .Union(ontology.GetEquivalentObjectProperties(hasEndOP)).ToList();
-            foreach (OWLObjectPropertyExpression hasEndObjPropExpr in hasEndObjPropExprs)
-                hasEndObjPropAsns.AddRange(OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, hasEndObjPropExpr));
-
-            //Iterate these assertions to reconstruct the temporal extent of corresponding temporal entity
-            List<TIMEInstant> endsOfTimeInterval = new List<TIMEInstant>();
-            foreach (OWLObjectPropertyAssertion hasEndObjPropAsn in hasEndObjPropAsns.Where(asn => asn.SourceIndividualExpression.GetIRI().Equals(timeInterval)))
-            {
-                //Detect if the temporal extent is a time instant
-                if (ontology.CheckIsIndividualOf(instantCLS, hasEndObjPropAsn.TargetIndividualExpression))
-                {
-                    //Declare the discovered time instant
-                    TIMEInstant endTimeInstant = new TIMEInstant(hasEndObjPropAsn.TargetIndividualExpression.GetIRI());
-
-                    //Analyze ontology to extract knowledge of the time instant
-                    FillValueOfInstant(ontology, endTimeInstant, dtPropAsns);
-                    FillDescriptionOfInstant(ontology, endTimeInstant, dtPropAsns, objPropAsns);
-                    FillPositionOfInstant(ontology, endTimeInstant, dtPropAsns, objPropAsns);
-
-                    //Collect the time instant
-                    endsOfTimeInterval.Add(endTimeInstant);
-                }
-            }
-            timeInterval.End = endsOfTimeInterval.FirstOrDefault();
+            //The instant goes back to the question that reached it
+            return timeInstant;
         }
 
-        private static TIMECoordinate GetBeginningOfIntervalInternal(this OWLOntology ontology, RDFResource timeIntervalURI, TIMECalendarReferenceSystem calendarTRS,
-            List<OWLDataPropertyAssertion> dtPropAsns, List<OWLObjectPropertyAssertion> objPropAsns, Dictionary<long, RDFResource> visitContext)
+        /// <summary>
+        /// Rebuilds the given interval with its length, its description and the extremes it asserts.
+        /// </summary>
+        private static TIMEInterval ReadInterval(TIMEOntologyReader ontologyReader, RDFResource timeIntervalURI)
         {
-            #region visitContext
-            if (!visitContext.ContainsKey(timeIntervalURI.PatternMemberID))
-                visitContext.Add(timeIntervalURI.PatternMemberID, timeIntervalURI);
-            else
-                return null;
-            #endregion
-
-            //Declare the time interval
+            //The interval keeps its IRI, so that the rebuilt object stands for the individual of the ontology
             TIMEInterval timeInterval = new TIMEInterval(timeIntervalURI);
 
-            //Analyze ontology to extract knowledge of the time interval
-            FillBeginningOfInterval(ontology, timeInterval, dtPropAsns, objPropAsns);
+            //Its length may be an xsd:duration, a duration description or a numeric duration: each one is kept
+            FillValueOfInterval(ontologyReader, timeInterval);
+            FillDescriptionOfInterval(ontologyReader, timeInterval);
+            FillDurationOfInterval(ontologyReader, timeInterval);
 
-            //Get the coordinate of the time interval's beginning instant
-            if (timeInterval.Beginning != null)
-                return GetCoordinateOfInstant(ontology, timeInterval.Beginning, calendarTRS);
+            //Its extremes are those it asserts: the ones following from Allen relations or descriptions are placed by GetBeginningOfInterval and GetEndOfInterval
+            timeInterval.Beginning = ReadAssertedExtremes(ontologyReader, timeIntervalURI, RDFVocabulary.TIME.HAS_BEGINNING).FirstOrDefault();
+            timeInterval.End = ReadAssertedExtremes(ontologyReader, timeIntervalURI, RDFVocabulary.TIME.HAS_END).FirstOrDefault();
 
-            #region Allen
-            //There's no direct representation of the time interval's beginning instant:
-            //we can indirectly obtain it by exploiting specific Allen interval relations
-            OWLObjectProperty timeIntervalEqualsOP = RDFVocabulary.TIME.INTERVAL_EQUALS.ToEntity<OWLObjectProperty>();
-            OWLObjectProperty timeIntervalStartsOP = RDFVocabulary.TIME.INTERVAL_STARTS.ToEntity<OWLObjectProperty>();
-            OWLObjectProperty timeIntervalStartedByOP = RDFVocabulary.TIME.INTERVAL_STARTED_BY.ToEntity<OWLObjectProperty>();
-            List<RDFResource> compatibleStartIntervals = RDFQueryUtilities.RemoveDuplicates(
-                OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, timeIntervalEqualsOP)
-                 .Union(OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, timeIntervalStartsOP))
-                 .Union(OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, timeIntervalStartedByOP))
-                 .Where(objPropAsn => objPropAsn.SourceIndividualExpression.GetIRI().Equals(timeIntervalURI))
-                 .Select(objPropAsn => objPropAsn.TargetIndividualExpression.GetIRI()).ToList());
-
-            //Perform a sequential search of the beginning instant on the set of compatible intervals
-            TIMECoordinate compatibleBeginning = null;
-            List<RDFResource>.Enumerator compatibleStartingIntervalsEnumerator = compatibleStartIntervals.GetEnumerator();
-            while (compatibleBeginning == null && compatibleStartingIntervalsEnumerator.MoveNext())
-                compatibleBeginning = GetBeginningOfIntervalInternal(ontology, compatibleStartingIntervalsEnumerator.Current, calendarTRS, dtPropAsns, objPropAsns, visitContext);
-            if (compatibleBeginning == null)
-            {
-                #region MetBy
-                //There's still no direct representation of the time interval's beginning instant:
-                //we can indirectly obtain it by exploiting Allen interval-meeting relations
-                OWLObjectProperty timeIntervalMetByOP = RDFVocabulary.TIME.INTERVAL_MET_BY.ToEntity<OWLObjectProperty>();
-                List<RDFResource> metByIntervals = RDFQueryUtilities.RemoveDuplicates(
-                    OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, timeIntervalMetByOP)
-                     .Where(objPropAsn => objPropAsn.SourceIndividualExpression.GetIRI().Equals(timeIntervalURI))
-                     .Select(objPropAsn => objPropAsn.TargetIndividualExpression.GetIRI()).ToList());
-
-                //Perform a sequential search of the start instant on the set of metBy intervals
-                List<RDFResource>.Enumerator metByIntervalsEnumerator = metByIntervals.GetEnumerator();
-                while (compatibleBeginning == null && metByIntervalsEnumerator.MoveNext())
-                    compatibleBeginning = GetEndOfIntervalInternal(ontology, metByIntervalsEnumerator.Current, calendarTRS, dtPropAsns, objPropAsns, visitContext);
-                #endregion
-            }
-            #endregion
-
-            return compatibleBeginning;
+            //The interval goes back to the question that reached it
+            return timeInterval;
         }
 
-        private static TIMECoordinate GetEndOfIntervalInternal(this OWLOntology ontology, RDFResource timeIntervalURI, TIMECalendarReferenceSystem calendarTRS,
-            List<OWLDataPropertyAssertion> dtPropAsns, List<OWLObjectPropertyAssertion> objPropAsns, Dictionary<long, RDFResource> visitContext)
+        /// <summary>
+        /// Reads the xsd value of the given instant, from the most precise of its encodings.
+        /// </summary>
+        private static void FillValueOfInstant(TIMEOntologyReader ontologyReader, TIMEInstant timeInstant)
         {
-            #region visitContext
-            if (!visitContext.ContainsKey(timeIntervalURI.PatternMemberID))
-                visitContext.Add(timeIntervalURI.PatternMemberID, timeIntervalURI);
-            else
-                return null;
+            //A stamp carries its offset, a gYear only its year: the first encoding found in this order stands for the instant
+            timeInstant.DateTime = ReadDateTime(RDFVocabulary.TIME.IN_XSD_DATETIMESTAMP, RDFModelEnums.RDFDatatypes.XSD_DATETIMESTAMP)
+                                    ?? ReadDateTime(RDFVocabulary.TIME.IN_XSD_DATETIME, RDFModelEnums.RDFDatatypes.XSD_DATETIME)
+                                    ?? ReadDateTime(RDFVocabulary.TIME.IN_XSD_DATE, RDFModelEnums.RDFDatatypes.XSD_DATE)
+                                    ?? ReadDateTime(RDFVocabulary.TIME.IN_XSD_GYEARMONTH, RDFModelEnums.RDFDatatypes.XSD_GYEARMONTH)
+                                    ?? ReadDateTime(RDFVocabulary.TIME.IN_XSD_GYEAR, RDFModelEnums.RDFDatatypes.XSD_GYEAR);
+
+            #region Utilities
+            DateTime? ReadDateTime(RDFResource dataProperty, RDFModelEnums.RDFDatatypes datatype)
+                //A value of another datatype is not the encoding the property carries: it counts as absent
+                => ontologyReader.GetLiteral(timeInstant, dataProperty) is RDFTypedLiteral typedLiteral && typedLiteral.Datatype.TargetDatatype.Equals(datatype)
+                    ? ParseXSDDateTime(typedLiteral, timeInstant, dataProperty) : null;
             #endregion
+        }
 
-            //Declare the time interval
-            TIMEInterval timeInterval = new TIMEInterval(timeIntervalURI);
+        /// <summary>
+        /// Reads the date-time description of the given instant.
+        /// </summary>
+        private static void FillDescriptionOfInstant(TIMEOntologyReader ontologyReader, TIMEInstant timeInstant)
+        {
+            //time:inDateTime leads to the description, which must be asserted a time:GeneralDateTimeDescription: the first one stands for the instant
+            RDFResource descriptionIRI = ontologyReader.GetRelatedIndividuals(timeInstant, RDFVocabulary.TIME.IN_DATETIME)
+                                                       .FirstOrDefault(description => ontologyReader.IsIndividualOf(description, RDFVocabulary.TIME.GENERAL_DATETIME_DESCRIPTION));
 
-            //Analyze ontology to extract knowledge of the time interval
-            FillEndOfInterval(ontology, timeInterval, dtPropAsns, objPropAsns);
+            //An instant without a description keeps its other encodings
+            if (descriptionIRI != null)
+                timeInstant.Description = ReadDateTimeDescription(ontologyReader, descriptionIRI);
+        }
 
-            //Get the coordinate of the time interval's end instant
-            if (timeInterval.End != null)
-                return GetCoordinateOfInstant(ontology, timeInterval.End, calendarTRS);
-
-            #region Allen
-            //There's no direct representation of the time interval's end instant:
-            //we can indirectly obtain it by exploiting Allen interval-ending relations
-            OWLObjectProperty timeIntervalEqualsOP = RDFVocabulary.TIME.INTERVAL_EQUALS.ToEntity<OWLObjectProperty>();
-            OWLObjectProperty timeIntervalFinishesOP = RDFVocabulary.TIME.INTERVAL_FINISHES.ToEntity<OWLObjectProperty>();
-            OWLObjectProperty timeIntervalFinishedByOP = RDFVocabulary.TIME.INTERVAL_FINISHED_BY.ToEntity<OWLObjectProperty>();
-            List<RDFResource> compatibleEndIntervals = RDFQueryUtilities.RemoveDuplicates(
-                OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, timeIntervalEqualsOP)
-                 .Union(OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, timeIntervalFinishesOP))
-                 .Union(OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, timeIntervalFinishedByOP))
-                 .Where(objPropAsn => objPropAsn.SourceIndividualExpression.GetIRI().Equals(timeIntervalURI))
-                 .Select(objPropAsn => objPropAsn.TargetIndividualExpression.GetIRI()).ToList());
-
-            //Perform a sequential search of the end instant on the set of compatible ending intervals
-            TIMECoordinate compatibleEnd = null;
-            List<RDFResource>.Enumerator compatibleEndIntervalsEnumerator = compatibleEndIntervals.GetEnumerator();
-            while (compatibleEnd == null && compatibleEndIntervalsEnumerator.MoveNext())
-                compatibleEnd = GetEndOfIntervalInternal(ontology, compatibleEndIntervalsEnumerator.Current, calendarTRS, dtPropAsns, objPropAsns, visitContext);
-            if (compatibleEnd == null)
+        /// <summary>
+        /// Reads the time position of the given instant, numeric or nominal, with its positional uncertainty.
+        /// </summary>
+        private static void FillPositionOfInstant(TIMEOntologyReader ontologyReader, TIMEInstant timeInstant)
+        {
+            //time:inTimePosition leads to the positions, which must be asserted a time:TemporalPosition: the first one with a value stands for the instant
+            foreach (RDFResource positionIRI in ontologyReader.GetRelatedIndividuals(timeInstant, RDFVocabulary.TIME.IN_TIME_POSITION)
+                                                              .Where(position => ontologyReader.IsIndividualOf(position, RDFVocabulary.TIME.TEMPORAL_POSITION)))
             {
-                #region Meets
-                //There's still no direct representation of the time interval's end instant:
-                //we can indirectly obtain it by exploiting Allen interval-meeting relations
-                OWLObjectProperty timeIntervalMeetsOP = RDFVocabulary.TIME.INTERVAL_MEETS.ToEntity<OWLObjectProperty>();
-                List<RDFResource> meetsIntervals = RDFQueryUtilities.RemoveDuplicates(
-                    OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, timeIntervalMeetsOP)
-                     .Where(objPropAsn => objPropAsn.SourceIndividualExpression.GetIRI().Equals(timeIntervalURI))
-                     .Select(objPropAsn => objPropAsn.TargetIndividualExpression.GetIRI()).ToList());
+                //A position names its reference system with time:hasTRS; a missing one is taken as the Gregorian calendar
+                RDFResource positionTRS = ontologyReader.GetRelatedIndividuals(positionIRI, RDFVocabulary.TIME.HAS_TRS).FirstOrDefault() ?? TIMECalendarReferenceSystem.Gregorian;
 
-                //Perform a sequential search of the end instant on the set of meets intervals
-                List<RDFResource>.Enumerator meetsIntervalsEnumerator = meetsIntervals.GetEnumerator();
-                while (compatibleEnd == null && meetsIntervalsEnumerator.MoveNext())
-                    compatibleEnd = GetBeginningOfIntervalInternal(ontology, meetsIntervalsEnumerator.Current, calendarTRS, dtPropAsns, objPropAsns, visitContext);
-                #endregion
+                //A time:TimePosition holds a numeric position or a nominal one: the numeric one is read first
+                double? numericPosition = ontologyReader.GetNumber(positionIRI, RDFVocabulary.TIME.NUMERIC_POSITION);
+                RDFResource nominalPosition = numericPosition.HasValue ? null : ReadNominalPosition(positionIRI);
+                TIMEInstantPosition timeInstantPosition = numericPosition.HasValue ? new TIMEInstantPosition(positionIRI, positionTRS, numericPosition.Value)
+                                                        : nominalPosition != null ? new TIMEInstantPosition(positionIRI, positionTRS, nominalPosition)
+                                                        : null;
+
+                //A position with no value tells nothing: the next one may
+                if (timeInstantPosition == null)
+                    continue;
+
+                //thors:positionalUncertainty leads to the duration of the uncertainty, which must be asserted a time:Duration
+                RDFResource uncertaintyIRI = ontologyReader.GetRelatedIndividuals(positionIRI, RDFVocabulary.TIME.THORS.POSITIONAL_UNCERTAINTY)
+                                                           .FirstOrDefault(uncertainty => ontologyReader.IsIndividualOf(uncertainty, RDFVocabulary.TIME.DURATION));
+                if (uncertaintyIRI != null)
+                    timeInstantPosition.PositionalUncertainty = ReadDuration(ontologyReader, uncertaintyIRI);
+
+                //The first position with a value stands for the instant
+                timeInstant.Position = timeInstantPosition;
+                return;
+            }
+
+            #region Utilities
+            RDFResource ReadNominalPosition(RDFResource positionIRI)
+            {
+                //OWL-TIME makes time:nominalPosition a string: the library writes there the IRI of the interval it names, as an era of an ordinal scale
+                string nominalValue = ontologyReader.GetLiteral(positionIRI, RDFVocabulary.TIME.NOMINAL_POSITION)?.Value;
+                if (nominalValue != null && Uri.TryCreate(nominalValue, UriKind.Absolute, out _))
+                    return new RDFResource(nominalValue);
+
+                //Up to 5.0.x the library wrote time:nominalPosition as an object property: those positions are still read
+                return ontologyReader.GetRelatedIndividuals(positionIRI, RDFVocabulary.TIME.NOMINAL_POSITION).FirstOrDefault();
             }
             #endregion
+        }
 
-            return compatibleEnd;
+        /// <summary>
+        /// Reads the xsd:duration of the given interval.
+        /// </summary>
+        private static void FillValueOfInterval(TIMEOntologyReader ontologyReader, TIMEInterval timeInterval)
+        {
+            //A value of another datatype is not the encoding time:hasXSDDuration carries: it counts as absent
+            if (!(ontologyReader.GetLiteral(timeInterval, RDFVocabulary.TIME.HAS_XSD_DURATION) is RDFTypedLiteral durationLiteral)
+                 || !durationLiteral.Datatype.TargetDatatype.Equals(RDFModelEnums.RDFDatatypes.XSD_DURATION))
+                return;
+
+            try
+            {
+                //The length is read as the TimeSpan of .NET reads an xsd:duration
+                timeInterval.TimeSpan = XmlConvert.ToTimeSpan(durationLiteral.Value);
+            }
+            catch (Exception ex) when (ex is FormatException || ex is OverflowException)
+            {
+                //A length the TimeSpan of .NET cannot hold counts as absent, so the other encodings of the interval may stand for it
+                OWLEvents.RaiseWarning($"Cannot read value '{durationLiteral}' of interval '{timeInterval}' through '{RDFVocabulary.TIME.HAS_XSD_DURATION}': it is ignored");
+            }
+        }
+
+        /// <summary>
+        /// Reads the duration description of the given interval.
+        /// </summary>
+        private static void FillDescriptionOfInterval(TIMEOntologyReader ontologyReader, TIMEInterval timeInterval)
+        {
+            //time:hasDurationDescription leads to the description, which must be asserted a time:GeneralDurationDescription: the first one stands for the interval
+            RDFResource descriptionIRI = ontologyReader.GetRelatedIndividuals(timeInterval, RDFVocabulary.TIME.HAS_DURATION_DESCRIPTION)
+                                                       .FirstOrDefault(description => ontologyReader.IsIndividualOf(description, RDFVocabulary.TIME.GENERAL_DURATION_DESCRIPTION));
+            if (descriptionIRI == null)
+                return;
+
+            //A description names its calendar with time:hasTRS; time:DurationDescription fixes it to the Gregorian one, which also stands for a missing one
+            RDFResource descriptionTRS = ontologyReader.GetRelatedIndividuals(descriptionIRI, RDFVocabulary.TIME.HAS_TRS).FirstOrDefault() ?? TIMECalendarReferenceSystem.Gregorian;
+            try
+            {
+                //Each field the description leaves out stays null
+                timeInterval.Description = new TIMEIntervalDescription(descriptionIRI, new TIMEExtent(
+                    ontologyReader.GetNumber(descriptionIRI, RDFVocabulary.TIME.YEARS),
+                    ontologyReader.GetNumber(descriptionIRI, RDFVocabulary.TIME.MONTHS),
+                    ontologyReader.GetNumber(descriptionIRI, RDFVocabulary.TIME.WEEKS),
+                    ontologyReader.GetNumber(descriptionIRI, RDFVocabulary.TIME.DAYS),
+                    ontologyReader.GetNumber(descriptionIRI, RDFVocabulary.TIME.HOURS),
+                    ontologyReader.GetNumber(descriptionIRI, RDFVocabulary.TIME.MINUTES),
+                    ontologyReader.GetNumber(descriptionIRI, RDFVocabulary.TIME.SECONDS),
+                    new TIMEExtentMetadata(descriptionTRS)));
+            }
+            catch (OWLException)
+            {
+                //A negative field makes no length: the description counts as absent, so the other encodings of the interval may stand for it
+                OWLEvents.RaiseWarning($"Cannot read duration description '{descriptionIRI}' of interval '{timeInterval}' because it has a negative field: it is ignored");
+            }
+        }
+
+        /// <summary>
+        /// Reads the numeric duration of the given interval.
+        /// </summary>
+        private static void FillDurationOfInterval(TIMEOntologyReader ontologyReader, TIMEInterval timeInterval)
+        {
+            //time:hasDuration leads to the durations, which must be asserted a time:Duration: the first readable one stands for the interval
+            timeInterval.Duration = ontologyReader.GetRelatedIndividuals(timeInterval, RDFVocabulary.TIME.HAS_DURATION)
+                                                  .Where(duration => ontologyReader.IsIndividualOf(duration, RDFVocabulary.TIME.DURATION))
+                                                  .Select(duration => ReadDuration(ontologyReader, duration))
+                                                  .FirstOrDefault(duration => duration != null);
+        }
+
+        /// <summary>
+        /// Rebuilds the given time:Duration with its amount and its unit: null when it has no readable amount.
+        /// </summary>
+        private static TIMEIntervalDuration ReadDuration(TIMEOntologyReader ontologyReader, RDFResource durationIRI)
+        {
+            //OWL-TIME requires exactly one time:numericDuration: a duration without a readable one says nothing
+            double? durationValue = ontologyReader.GetNumber(durationIRI, RDFVocabulary.TIME.NUMERIC_DURATION);
+            if (!durationValue.HasValue)
+            {
+                OWLEvents.RaiseWarning($"Cannot read duration '{durationIRI}' because it has no readable '{RDFVocabulary.TIME.NUMERIC_DURATION}': it is ignored");
+                return null;
+            }
+
+            //OWL-TIME requires exactly one time:unitType too: a duration missing it is read in seconds
+            return new TIMEIntervalDuration(durationIRI)
+            {
+                UnitType = ontologyReader.GetRelatedIndividuals(durationIRI, RDFVocabulary.TIME.UNIT_TYPE).FirstOrDefault() ?? TIMEUnit.Second,
+                Value = durationValue.Value
+            };
+        }
+
+        /// <summary>
+        /// Rebuilds the given time:GeneralDateTimeDescription as a description holding its coordinate: null when its fields make no coordinate.
+        /// </summary>
+        private static TIMEInstantDescription ReadDateTimeDescription(TIMEOntologyReader ontologyReader, RDFResource descriptionIRI)
+        {
+            //A description names its calendar with time:hasTRS; time:DateTimeDescription fixes it to the Gregorian one, which also stands for a missing one
+            RDFResource descriptionTRS = ontologyReader.GetRelatedIndividuals(descriptionIRI, RDFVocabulary.TIME.HAS_TRS).FirstOrDefault() ?? TIMECalendarReferenceSystem.Gregorian;
+
+            //time:unitType states the precision of the description: a description missing it is taken to the second
+            RDFResource descriptionUnitType = ontologyReader.GetRelatedIndividuals(descriptionIRI, RDFVocabulary.TIME.UNIT_TYPE).FirstOrDefault() ?? TIMEUnit.Second;
+
+            //The day of the year travels with the coordinate only as a count of days
+            double? dayOfYear = ontologyReader.GetNumber(descriptionIRI, RDFVocabulary.TIME.DAY_OF_YEAR);
+            try
+            {
+                //Each field the description leaves out stays null; the names of the month and of the day of the week travel with the coordinate
+                return new TIMEInstantDescription(descriptionIRI, new TIMECoordinate(
+                    ReadYear(), ReadMonth(), ReadDay(),
+                    ontologyReader.GetNumber(descriptionIRI, RDFVocabulary.TIME.HOUR),
+                    ontologyReader.GetNumber(descriptionIRI, RDFVocabulary.TIME.MINUTE),
+                    ontologyReader.GetNumber(descriptionIRI, RDFVocabulary.TIME.SECOND),
+                    new TIMECoordinateMetadata(descriptionTRS, descriptionUnitType,
+                        ontologyReader.GetRelatedIndividuals(descriptionIRI, RDFVocabulary.TIME.MONTH_OF_YEAR).FirstOrDefault(),
+                        ontologyReader.GetRelatedIndividuals(descriptionIRI, RDFVocabulary.TIME.DAY_OF_WEEK).FirstOrDefault(),
+                        dayOfYear >= 0 ? Convert.ToUInt32(dayOfYear.Value) : (uint?)null)));
+            }
+            catch (OWLException)
+            {
+                //A negative field places no instant: the description counts as absent, so the other encodings may stand for it
+                OWLEvents.RaiseWarning($"Cannot read date-time description '{descriptionIRI}' because it has a negative field: it is ignored");
+                return null;
+            }
+
+            #region Utilities
+            double? ReadYear()
+            {
+                //A year is an xsd:gYear, a plain number or a time:generalYear reaching beyond the years of xsd
+                if (!(ontologyReader.GetLiteral(descriptionIRI, RDFVocabulary.TIME.YEAR) is RDFTypedLiteral yearLiteral))
+                    return null;
+                switch (yearLiteral.Datatype.TargetDatatype)
+                {
+                    //An xsd:gYear is read as an xsd date, offset included
+                    case RDFModelEnums.RDFDatatypes.XSD_GYEAR:
+                        return ParseXSDDateTime(yearLiteral, descriptionIRI, RDFVocabulary.TIME.YEAR)?.Year;
+                    //A time:generalYear is a signed count of years
+                    case RDFModelEnums.RDFDatatypes.TIME_GENERALYEAR:
+                        return ParseNumber(yearLiteral.Value, descriptionIRI, RDFVocabulary.TIME.YEAR);
+                    //Any other datatype gives a year only as a number
+                    default:
+                        return ontologyReader.GetNumber(descriptionIRI, RDFVocabulary.TIME.YEAR);
+                }
+            }
+            double? ReadMonth()
+            {
+                //A month is an xsd:gMonth, a plain number or a time:generalMonth reaching beyond the 12 months of xsd
+                if (!(ontologyReader.GetLiteral(descriptionIRI, RDFVocabulary.TIME.MONTH) is RDFTypedLiteral monthLiteral))
+                    return null;
+                switch (monthLiteral.Datatype.TargetDatatype)
+                {
+                    //An xsd:gMonth is read as an xsd date
+                    case RDFModelEnums.RDFDatatypes.XSD_GMONTH:
+                        return ParseXSDDateTime(monthLiteral, descriptionIRI, RDFVocabulary.TIME.MONTH)?.Month;
+                    //A time:generalMonth writes its number after 2 dashes, as xsd:gMonth does
+                    case RDFModelEnums.RDFDatatypes.TIME_GENERALMONTH:
+                        return ParseNumber(monthLiteral.Value.Replace("--", string.Empty), descriptionIRI, RDFVocabulary.TIME.MONTH);
+                    //Any other datatype gives a month only as a number
+                    default:
+                        return ontologyReader.GetNumber(descriptionIRI, RDFVocabulary.TIME.MONTH);
+                }
+            }
+            double? ReadDay()
+            {
+                //A day is an xsd:gDay, a plain number or a time:generalDay reaching beyond the 31 days of xsd
+                if (!(ontologyReader.GetLiteral(descriptionIRI, RDFVocabulary.TIME.DAY) is RDFTypedLiteral dayLiteral))
+                    return null;
+                switch (dayLiteral.Datatype.TargetDatatype)
+                {
+                    //An xsd:gDay is read as an xsd date
+                    case RDFModelEnums.RDFDatatypes.XSD_GDAY:
+                        return ParseXSDDateTime(dayLiteral, descriptionIRI, RDFVocabulary.TIME.DAY)?.Day;
+                    //A time:generalDay writes its number after 3 dashes, as xsd:gDay does
+                    case RDFModelEnums.RDFDatatypes.TIME_GENERALDAY:
+                        return ParseNumber(dayLiteral.Value.Replace("---", string.Empty), descriptionIRI, RDFVocabulary.TIME.DAY);
+                    //Any other datatype gives a day only as a number
+                    default:
+                        return ontologyReader.GetNumber(descriptionIRI, RDFVocabulary.TIME.DAY);
+                }
+            }
+            #endregion
+        }
+
+        /// <summary>
+        /// Gives the instants the given interval asserts as its beginning or its end, rebuilt with their encodings.
+        /// </summary>
+        private static IEnumerable<TIMEInstant> ReadAssertedExtremes(TIMEOntologyReader ontologyReader, RDFResource timeIntervalURI, RDFResource extremeProperty)
+            //time:hasBeginning or time:hasEnd leads to the extremes, which must be asserted a time:Instant
+            => ontologyReader.GetRelatedIndividuals(timeIntervalURI, extremeProperty)
+                             .Where(extreme => ontologyReader.IsIndividualOf(extreme, RDFVocabulary.TIME.INSTANT))
+                             .Select(extreme => ReadInstant(ontologyReader, extreme));
+
+        /// <summary>
+        /// Gives the coordinate of the beginning or of the end of the given interval, widened by the positional uncertainty of the instant marking it.
+        /// </summary>
+        private static TIMECoordinate ReadExtremeCoordinate(TIMEOntologyReader ontologyReader, RDFResource timeIntervalURI, bool isBeginning, TIMECalendarReferenceSystem calendarTRS)
+        {
+            //The extreme is the instant the ontology places there, directly, through a date-time description or through the Allen relations
+            TIMEInstant extremeInstant = isBeginning ? FindBeginningOfInterval(ontologyReader, timeIntervalURI, new HashSet<long>())
+                                                     : FindEndOfInterval(ontologyReader, timeIntervalURI, new HashSet<long>());
+            TIMECoordinate extremeCoordinate = extremeInstant == null ? null : ReadCoordinateOfInstant(ontologyReader, extremeInstant, calendarTRS, new HashSet<long>());
+            if (extremeCoordinate == null)
+                return null;
+
+            //An uncertain position widens the interval, so that it holds the whole grey zone: the beginning moves earlier, the end later
+            TIMEIntervalDuration positionalUncertainty = extremeInstant.Position?.PositionalUncertainty;
+            return positionalUncertainty == null ? extremeCoordinate : ShiftCoordinate(extremeCoordinate, positionalUncertainty, isBeginning, calendarTRS);
+        }
+
+        /// <summary>
+        /// Finds the instant marking the beginning of the given interval: null when the ontology does not place it.
+        /// </summary>
+        private static TIMEInstant FindBeginningOfInterval(TIMEOntologyReader ontologyReader, RDFResource timeIntervalURI, HashSet<long> visitedIntervalIDs)
+        {
+            //An interval met again along the Allen relations has given all it can; one set serves both extremes, since a chain reaching
+            //an interval for its beginning and for its end would make it last no time
+            if (!visitedIntervalIDs.Add(timeIntervalURI.PatternMemberID))
+                return null;
+
+            //The beginning the interval asserts comes first, provided it has an encoding to read
+            TIMEInstant beginningInstant = ReadAssertedExtremes(ontologyReader, timeIntervalURI, RDFVocabulary.TIME.HAS_BEGINNING).FirstOrDefault(HasEncoding);
+            if (beginningInstant != null)
+                return beginningInstant;
+
+            //A time:DateTimeInterval begins where the shortest element of its date-time description begins
+            beginningInstant = ReadDescribedExtreme(ontologyReader, timeIntervalURI, true);
+            if (beginningInstant != null)
+                return beginningInstant;
+
+            //Equal intervals begin together, as do 2 intervals one of which starts the other: the relation counts from either side of the assertion
+            foreach (RDFResource coBeginningInterval in new[] { RDFVocabulary.TIME.INTERVAL_EQUALS, RDFVocabulary.TIME.INTERVAL_STARTS, RDFVocabulary.TIME.INTERVAL_STARTED_BY }
+                         .SelectMany(allenRelation => ontologyReader.GetRelatedIndividuals(timeIntervalURI, allenRelation)
+                                                                    .Concat(ontologyReader.GetRelatedIndividuals(timeIntervalURI, allenRelation, true))))
+            {
+                //The first of them with a known beginning gives it
+                beginningInstant = FindBeginningOfInterval(ontologyReader, coBeginningInterval, visitedIntervalIDs);
+                if (beginningInstant != null)
+                    return beginningInstant;
+            }
+
+            //An interval begins when the one it is met by ends: time:intervalMetBy leaving the interval counts as time:intervalMeets reaching it
+            foreach (RDFResource meetingInterval in ontologyReader.GetRelatedIndividuals(timeIntervalURI, RDFVocabulary.TIME.INTERVAL_MET_BY)
+                                                                 .Concat(ontologyReader.GetRelatedIndividuals(timeIntervalURI, RDFVocabulary.TIME.INTERVAL_MEETS, true)))
+            {
+                //The first of them with a known end gives it
+                beginningInstant = FindEndOfInterval(ontologyReader, meetingInterval, visitedIntervalIDs);
+                if (beginningInstant != null)
+                    return beginningInstant;
+            }
+
+            //Nothing in the ontology places the beginning of the interval
+            return null;
+        }
+
+        /// <summary>
+        /// Finds the instant marking the end of the given interval: null when the ontology does not place it.
+        /// </summary>
+        private static TIMEInstant FindEndOfInterval(TIMEOntologyReader ontologyReader, RDFResource timeIntervalURI, HashSet<long> visitedIntervalIDs)
+        {
+            //An interval met again along the Allen relations has given all it can (see FindBeginningOfInterval for the set shared by both extremes)
+            if (!visitedIntervalIDs.Add(timeIntervalURI.PatternMemberID))
+                return null;
+
+            //The end the interval asserts comes first, provided it has an encoding to read
+            TIMEInstant endInstant = ReadAssertedExtremes(ontologyReader, timeIntervalURI, RDFVocabulary.TIME.HAS_END).FirstOrDefault(HasEncoding);
+            if (endInstant != null)
+                return endInstant;
+
+            //A time:DateTimeInterval ends where the shortest element of its date-time description ends
+            endInstant = ReadDescribedExtreme(ontologyReader, timeIntervalURI, false);
+            if (endInstant != null)
+                return endInstant;
+
+            //Equal intervals end together, as do 2 intervals one of which finishes the other: the relation counts from either side of the assertion
+            foreach (RDFResource coEndingInterval in new[] { RDFVocabulary.TIME.INTERVAL_EQUALS, RDFVocabulary.TIME.INTERVAL_FINISHES, RDFVocabulary.TIME.INTERVAL_FINISHED_BY }
+                         .SelectMany(allenRelation => ontologyReader.GetRelatedIndividuals(timeIntervalURI, allenRelation)
+                                                                    .Concat(ontologyReader.GetRelatedIndividuals(timeIntervalURI, allenRelation, true))))
+            {
+                //The first of them with a known end gives it
+                endInstant = FindEndOfInterval(ontologyReader, coEndingInterval, visitedIntervalIDs);
+                if (endInstant != null)
+                    return endInstant;
+            }
+
+            //An interval ends when the one it meets begins: time:intervalMeets leaving the interval counts as time:intervalMetBy reaching it
+            foreach (RDFResource metInterval in ontologyReader.GetRelatedIndividuals(timeIntervalURI, RDFVocabulary.TIME.INTERVAL_MEETS)
+                                                             .Concat(ontologyReader.GetRelatedIndividuals(timeIntervalURI, RDFVocabulary.TIME.INTERVAL_MET_BY, true)))
+            {
+                //The first of them with a known beginning gives it
+                endInstant = FindBeginningOfInterval(ontologyReader, metInterval, visitedIntervalIDs);
+                if (endInstant != null)
+                    return endInstant;
+            }
+
+            //Nothing in the ontology places the end of the interval
+            return null;
+        }
+
+        /// <summary>
+        /// Tells whether the given instant has an encoding its coordinate can be read from.
+        /// </summary>
+        private static bool HasEncoding(TIMEInstant timeInstant)
+            //An instant asserted without value, description or position marks an extreme the library cannot place
+            => timeInstant.DateTime.HasValue || timeInstant.Description != null || timeInstant.Position != null;
+
+        /// <summary>
+        /// Gives the beginning or the end of the given time:DateTimeInterval as OWL-TIME places them, at the limits of the shortest element of its date-time description.
+        /// </summary>
+        private static TIMEInstant ReadDescribedExtreme(TIMEOntologyReader ontologyReader, RDFResource timeIntervalURI, bool isBeginning)
+        {
+            //time:hasDateTimeDescription leads to the description, which must be asserted a time:GeneralDateTimeDescription
+            RDFResource descriptionIRI = ontologyReader.GetRelatedIndividuals(timeIntervalURI, RDFVocabulary.TIME.HAS_DATETIME_DESCRIPTION)
+                                                       .FirstOrDefault(description => ontologyReader.IsIndividualOf(description, RDFVocabulary.TIME.GENERAL_DATETIME_DESCRIPTION));
+            TIMEInstantDescription intervalDescription = descriptionIRI == null ? null : ReadDateTimeDescription(ontologyReader, descriptionIRI);
+
+            //A description without a year places nothing on the time line
+            if (intervalDescription?.Coordinate.Year == null)
+                return null;
+
+            //The interval begins where its description does; it ends one unit of the precision of the description later
+            TIMECoordinate extremeCoordinate = isBeginning ? intervalDescription.Coordinate
+                                                           : GetEndOfDescribedPeriod(intervalDescription.Coordinate, ontologyReader.GetRelatedIndividuals(descriptionIRI, RDFVocabulary.TIME.UNIT_TYPE).FirstOrDefault());
+
+            //The extreme is an instant of no IRI of its own, described by the coordinate it falls on
+            return new TIMEInstant(new RDFResource()) { Description = new TIMEInstantDescription(new RDFResource(), extremeCoordinate) };
+        }
+
+        /// <summary>
+        /// Gives the coordinate where the period described by the given coordinate ends, one unit of its precision after its beginning.
+        /// </summary>
+        private static TIMECoordinate GetEndOfDescribedPeriod(TIMECoordinate periodCoordinate, RDFResource assertedUnitType)
+        {
+            //The period is counted in the calendar of its description; a calendar the registry does not know is counted as the Gregorian one
+            TIMECalendarReferenceSystem periodCalendarTRS = TIMEReferenceSystemRegistry.GetTRS(periodCoordinate.Metadata.TRS) as TIMECalendarReferenceSystem ?? TIMECalendarReferenceSystem.Gregorian;
+
+            //The fields the description leaves out start from their first value, as the period does
+            double[] periodFields = { periodCoordinate.Year.Value, periodCoordinate.Month ?? 1, periodCoordinate.Day ?? 1,
+                                      periodCoordinate.Hour ?? 0, periodCoordinate.Minute ?? 0, periodCoordinate.Second ?? 0 };
+
+            //The precision is the time:unitType of the description when it names a field the description has (a week counts 7 days), its finest field otherwise
+            TIMEUnit precisionUnit = assertedUnitType != null && TIMEUnitTypeRegistry.Instance.UnitTypes.TryGetValue(assertedUnitType.ToString(), out TIMEUnit registeredUnit)
+                                       && HasField(registeredUnit.UnitType) ? registeredUnit : GetFinestFieldUnit();
+
+            //The period lasts one unit of its precision: the field of that unit moves on, the calendar carries the overflow into the coarser fields
+            periodFields[(int)precisionUnit.UnitType - 1] += precisionUnit.ScaleFactor;
+            return TIMEConverter.NormalizeCoordinate(new TIMECoordinate(periodFields[0], periodFields[1], periodFields[2], periodFields[3], periodFields[4], periodFields[5],
+                new TIMECoordinateMetadata(periodCalendarTRS, precisionUnit)), periodCalendarTRS);
+
+            #region Utilities
+            bool HasField(TIMEEnums.TIMEUnitType unitType)
+            {
+                //Each unit of the registry counts one of the 6 fields of a coordinate
+                switch (unitType)
+                {
+                    //A year precision needs the year, always there
+                    case TIMEEnums.TIMEUnitType.Year: return true;
+                    //A month precision needs the month
+                    case TIMEEnums.TIMEUnitType.Month: return periodCoordinate.Month.HasValue;
+                    //A day precision, weeks included, needs the day
+                    case TIMEEnums.TIMEUnitType.Day: return periodCoordinate.Day.HasValue;
+                    //An hour precision needs the hour
+                    case TIMEEnums.TIMEUnitType.Hour: return periodCoordinate.Hour.HasValue;
+                    //A minute precision needs the minute
+                    case TIMEEnums.TIMEUnitType.Minute: return periodCoordinate.Minute.HasValue;
+                    //A second precision needs the second
+                    case TIMEEnums.TIMEUnitType.Second: return periodCoordinate.Second.HasValue;
+                    //No other unit counts a field of a coordinate
+                    default: return false;
+                }
+            }
+            TIMEUnit GetFinestFieldUnit()
+                //The shortest element of the description is its finest field, from the second up to the year
+                => periodCoordinate.Second.HasValue ? TIMEUnit.Second
+                 : periodCoordinate.Minute.HasValue ? TIMEUnit.Minute
+                 : periodCoordinate.Hour.HasValue ? TIMEUnit.Hour
+                 : periodCoordinate.Day.HasValue ? TIMEUnit.Day
+                 : periodCoordinate.Month.HasValue ? TIMEUnit.Month
+                 : TIMEUnit.Year;
+            #endregion
+        }
+
+        /// <summary>
+        /// Gives the coordinate of the given instant in the given calendar, converted from the calendar its encoding is written in.
+        /// </summary>
+        /// <exception cref="OWLException"></exception>
+        private static TIMECoordinate ReadCoordinateOfInstant(TIMEOntologyReader ontologyReader, TIMEInstant timeInstant, TIMECalendarReferenceSystem calendarTRS, HashSet<long> visitedIntervalIDs)
+        {
+            //An xsd value is a date of the Gregorian calendar, proleptic before 1582 as xsd is: it is converted to the requested calendar
+            if (timeInstant.DateTime.HasValue)
+                return TIMEConverter.ConvertCoordinate(new TIMECoordinate(timeInstant.DateTime.Value), TIMECalendarReferenceSystem.Gregorian, calendarTRS);
+
+            //A description is written in the calendar its time:hasTRS names
+            if (timeInstant.Description != null)
+            {
+                //A calendar the registry knows is converted through the Julian Date
+                TIMECalendarReferenceSystem descriptionCalendarTRS = TIMEReferenceSystemRegistry.GetTRS(timeInstant.Description.Coordinate.Metadata.TRS) as TIMECalendarReferenceSystem;
+                if (descriptionCalendarTRS != null)
+                    return TIMEConverter.ConvertCoordinate(timeInstant.Description.Coordinate, descriptionCalendarTRS, calendarTRS);
+
+                //A calendar it does not know cannot be placed on the Julian Date: the fields are read in the requested calendar as they stand
+                OWLEvents.RaiseWarning($"Cannot convert description '{timeInstant.Description}' of instant '{timeInstant}' because its calendar '{timeInstant.Description.Coordinate.Metadata.TRS}' is not registered: its fields are read in '{calendarTRS}'");
+                return TIMEConverter.NormalizeCoordinate(timeInstant.Description.Coordinate, calendarTRS);
+            }
+
+            //A position is read on its own reference system
+            if (timeInstant.Position != null)
+            {
+                //A nominal position names an interval, often an era of an ordinal scale: the instant falls on its beginning
+                if (timeInstant.Position.IsNominal)
+                {
+                    TIMEInstant namedBeginning = FindBeginningOfInterval(ontologyReader, timeInstant.Position.NominalValue, visitedIntervalIDs);
+                    return namedBeginning == null ? null : ReadCoordinateOfInstant(ontologyReader, namedBeginning, calendarTRS, visitedIntervalIDs);
+                }
+
+                #region Guards
+                //A numeric position needs its scale in the registry, which knows its origin and its unit
+                if (!TIMEReferenceSystemRegistry.ContainsTRS(timeInstant.Position.TRS))
+                    throw new OWLException($"Cannot get coordinate from instant because TRS '{timeInstant.Position.TRS}' is unknown. Please register it as a positional TRS into TIMEReferenceSystemRegistry.");
+                if (TIMEReferenceSystemRegistry.Instance.TRS[timeInstant.Position.TRS.ToString()] is TIMECalendarReferenceSystem)
+                    throw new OWLException($"Cannot get coordinate from instant because TRS '{timeInstant.Position.TRS}' is required to be a positional TRS, instead it has been registered as a calendar TRS into TIMEReferenceSystemRegistry.");
+                #endregion
+
+                //The number counts units from the origin of its scale, which places it in the requested calendar
+                TIMEPositionReferenceSystem positionTRS = (TIMEPositionReferenceSystem)TIMEReferenceSystemRegistry.Instance.TRS[timeInstant.Position.TRS.ToString()];
+                return TIMEConverter.NormalizeCoordinate(
+                         TIMEConverter.PositionToCoordinate(timeInstant.Position.NumericValue, positionTRS, calendarTRS), calendarTRS);
+            }
+
+            //An instant with no encoding the library reads has no coordinate
+            return null;
+        }
+
+        /// <summary>
+        /// Moves the given coordinate earlier or later by the given duration, counted on the Julian Date.
+        /// </summary>
+        private static TIMECoordinate ShiftCoordinate(TIMECoordinate coordinate, TIMEIntervalDuration shift, bool earlier, TIMECalendarReferenceSystem calendarTRS)
+        {
+            //The unit of the duration must be in the registry, which tells how much time it spans: an unknown one widens nothing
+            if (!TIMEUnitTypeRegistry.Instance.UnitTypes.TryGetValue(shift.UnitType.ToString(), out TIMEUnit shiftUnit))
+            {
+                OWLEvents.RaiseWarning($"Cannot apply uncertainty '{shift}' because its unit '{shift.UnitType}' is not registered: it is ignored");
+                return coordinate;
+            }
+
+            try
+            {
+                //The duration becomes days of the calendar, the unit of the Julian Date
+                double shiftDays = TIMEConverter.ExtentToDuration(TIMEConverter.DurationToExtent(Math.Abs(shift.Value), shiftUnit, calendarTRS), TIMEUnit.Day, calendarTRS);
+
+                //The coordinate moves on the Julian Date, where every calendar with an epoch counts the same days
+                double julianDay = TIMEConverter.CoordinateToPosition(coordinate, TIMEPositionReferenceSystem.JulianDate, calendarTRS);
+                return TIMEConverter.NormalizeCoordinate(
+                         TIMEConverter.PositionToCoordinate(earlier ? julianDay - shiftDays : julianDay + shiftDays, TIMEPositionReferenceSystem.JulianDate, calendarTRS), calendarTRS);
+            }
+            catch (OWLException)
+            {
+                //A calendar without epoch has no place on the Julian Date: the extreme stays where its instant is
+                OWLEvents.RaiseWarning($"Cannot apply uncertainty '{shift}' because calendar '{calendarTRS}' declares no epoch: it is ignored");
+                return coordinate;
+            }
+        }
+
+        /// <summary>
+        /// Gives the DateTime of the given xsd date or time literal: null when the DateTime of .NET cannot hold it.
+        /// </summary>
+        private static DateTime? ParseXSDDateTime(RDFTypedLiteral xsdLiteral, RDFResource individual, RDFResource dataProperty)
+        {
+            try
+            {
+                //The value is kept in UTC, as a TIMEInstant built on a DateTime is
+                return XmlConvert.ToDateTime(xsdLiteral.Value, XmlDateTimeSerializationMode.Utc);
+            }
+            catch (FormatException)
+            {
+                //A value .NET cannot hold counts as absent, so the other encodings of the individual may stand for it
+                OWLEvents.RaiseWarning($"Cannot read value '{xsdLiteral}' of '{individual}' through '{dataProperty}': it is ignored");
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Gives the number written in the given lexical form: null when it is no number.
+        /// </summary>
+        private static double? ParseNumber(string lexicalForm, RDFResource individual, RDFResource dataProperty)
+        {
+            //The number is read in the invariant culture, as xsd writes it
+            if (double.TryParse(lexicalForm, NumberStyles.Float, CultureInfo.InvariantCulture, out double number))
+                return number;
+
+            //A value that is no number counts as absent, so the other encodings of the individual may stand for it
+            OWLEvents.RaiseWarning($"Cannot read value '{lexicalForm}' of '{individual}' through '{dataProperty}': it is ignored");
+            return null;
         }
 
         [ExcludeFromCodeCoverage]

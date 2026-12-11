@@ -292,7 +292,7 @@ from 2019-11-04 to 2022-03-01: 848 days
 
 </div>
 
-848 days, almost 28 months: the card says "28 months in oak barrels". `GetBeginningOfInterval` and `GetEndOfInterval` find a beginning or an end the ontology does not state too, through the relations between intervals: an interval that starts with another, or that is met by it, begins where that one does or where it ends. [Allen relations]({{ '/time/allen-relations/' | relative_url }}) shows them at work.
+848 days, almost 28 months: the card says "28 months in oak barrels". `GetBeginningOfInterval` and `GetEndOfInterval` find a beginning or an end the ontology does not state too, through the relations between intervals: an interval that starts with another begins where that one does, one met by another begins where that one ends. [Allen relations]({{ '/time/allen-relations/' | relative_url }}) shows them at work. A `time:DateTimeInterval` begins and ends at the limits of its `time:hasDateTimeDescription`: July 2021, described to the month, runs from 1 July to 1 August. An instant whose position carries a `PositionalUncertainty` widens the interval it bounds: the beginning moves earlier by the uncertainty, the end later, so that the interval holds every instant it may span.
 
 ## No Reserve before its time
 

@@ -407,6 +407,24 @@ public class TIMEIntervalHelperTest
         => Assert.ThrowsExactly<OWLException>(() => _ = TIMEIntervalHelper.CheckNotDisjoint(new OWLOntology(new Uri("ex:timeOnt")), new RDFResource(), null));
 
     [TestMethod]
+    public void ShouldNotCheckIntervalIsNotDisjointWithIntervalHavingUnknownEnd()
+    {
+        //B has a beginning but no end: nothing says whether the 2 intervals share time
+        OWLOntology timeOntology = new OWLOntology(new Uri("ex:timeOnt"));
+        timeOntology.DeclareIntervalFeature(new RDFResource("ex:ft1"),
+            new TIMEInterval(new RDFResource("ex:timeIntvA"),
+                new TIMEInstant(new RDFResource("ex:timeIntvBeginningA"), DateTime.Parse("2020-01-01T00:00:00Z").ToUniversalTime()),
+                new TIMEInstant(new RDFResource("ex:timeIntvEndA"), DateTime.Parse("2020-12-31T23:59:59Z").ToUniversalTime())));
+        timeOntology.DeclareIntervalFeature(new RDFResource("ex:ft2"),
+            new TIMEInterval(new RDFResource("ex:timeIntvB"),
+                new TIMEInstant(new RDFResource("ex:timeIntvBeginningB"), DateTime.Parse("2020-06-01T00:00:00Z").ToUniversalTime()),
+                null));
+
+        Assert.IsFalse(TIMEIntervalHelper.CheckNotDisjoint(timeOntology, new RDFResource("ex:timeIntvA"), new RDFResource("ex:timeIntvB")));
+        Assert.IsFalse(TIMEIntervalHelper.CheckDisjoint(timeOntology, new RDFResource("ex:timeIntvA"), new RDFResource("ex:timeIntvB")));
+    }
+
+    [TestMethod]
     public void ShouldCheckIntervalIsNotDisjointWithInterval()
     {
         OWLOntology timeOntology = new OWLOntology(new Uri("ex:timeOnt"));

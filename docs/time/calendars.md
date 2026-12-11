@@ -207,7 +207,7 @@ vallerosa.DeclareInstantFeature(rose, roseBottling);
 
 </div>
 
-`GetCoordinateOfInstant` reads the position on its scale and gives the date in the calendar. `TIMEConverter` does the same outside the ontology, both ways:
+`GetCoordinateOfInstant` reads the position on its scale and gives the date in the calendar asked for. A date written in another calendar is converted through the Julian Date: an xsd value is a Gregorian date, a description is in the calendar of its `time:hasTRS`. `TIMEConverter` does the same outside the ontology, both ways:
 
 | Method | Turns |
 |---|---|
@@ -236,7 +236,7 @@ Console.WriteLine(TIMEConverter.CoordinateToPosition(firstPalletOfTheRed, TIMEPo
 
 </div>
 
-The Rosé was bottled on 18 February 2025 at 9:30 in UTC, the first pallet of the Red on 5 April 2022 at 1649142000 seconds. A time position may also be nominal, the name of an interval of an ordinal scale instead of a number (`time:nominalPosition`): `GetCoordinateOfInstant` reads it as the beginning of that interval, when the ontology describes it.
+The Rosé was bottled on 18 February 2025 at 9:30 in UTC, the first pallet of the Red on 5 April 2022 at 1649142000 seconds. A time position may also be nominal, the name of an interval of an ordinal scale instead of a number (`time:nominalPosition`, a string holding the IRI of that interval): `GetCoordinateOfInstant` reads it as the beginning of that interval, when the ontology describes it.
 
 ## At least 3 years in the cask
 

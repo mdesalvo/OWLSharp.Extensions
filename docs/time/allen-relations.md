@@ -37,7 +37,7 @@ For 2 intervals `a` and `b`, each with a beginning and an end, exactly one of 13
 | is disjoint from | `time:intervalDisjoint` | `CheckDisjoint` | `a` is before or after `b` |
 | is not disjoint from | | `CheckNotDisjoint` | any other relation: they share at least one instant |
 
-The methods are static, as those of `TIMEInstantHelper`. They take the ontology, the IRIs of the 2 intervals and an optional calendar. They read each beginning and end with `GetBeginningOfInterval` and `GetEndOfInterval`, so every way of placing an interval of the [previous chapter]({{ '/time/calendars/' | relative_url }}) works. When an interval has no beginning or no end the library can find, every check is false, `CheckNotDisjoint` aside: it is the negation of `CheckDisjoint`, so it is true.
+The methods are static, as those of `TIMEInstantHelper`. They take the ontology, the IRIs of the 2 intervals and an optional calendar. They read each beginning and end with `GetBeginningOfInterval` and `GetEndOfInterval`, so every way of placing an interval of the [previous chapter]({{ '/time/calendars/' | relative_url }}) works. When an interval has no beginning or no end the library can find, every check is false, `CheckNotDisjoint` included: nothing in the ontology says whether the 2 intervals share time.
 
 ## The Vin Santo, season by season
 
@@ -174,7 +174,7 @@ vallerosa.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(intervalMetBy, ne
 
 </div>
 
-The constructor of `TIMEInterval` takes a null beginning or a null end, not both. The rest in bottle has no first day in the ontology, yet `GetBeginningOfInterval` finds one: it looks for `time:hasBeginning` first, then for an interval that equals it, starts it or is started by it and takes that one's beginning, then for an interval it is met by and takes that one's end. `GetEndOfInterval` does the same with equals, finishes, finished by and meets.
+The constructor of `TIMEInterval` takes a null beginning or a null end, not both. The rest in bottle has no first day in the ontology, yet `GetBeginningOfInterval` finds one: it looks for `time:hasBeginning` first, then for the date-time description of a `time:DateTimeInterval`, then for an interval it equals, starts or is started by and takes that one's beginning, then for an interval it is met by and takes that one's end. Each relation counts whichever of the 2 intervals the ontology writes it on: the cask ageing meeting the rest in bottle says as much as the rest met by the ageing. `GetEndOfInterval` does the same with equals, finishes, finished by and meets.
 
 ```csharp
 TIMECoordinate bottleRestStart = vallerosa.GetBeginningOfInterval(bottleRest);

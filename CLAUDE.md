@@ -50,6 +50,8 @@ Embedded files stay byte-identical to their published source, except for modific
 
 Every GEO query reads geometries through one `GEOGeometryReader` (private, nested in `GEOHelper`), built per public call on the `OWLKnowledgeContext` of OWLSharp: it indexes `geosparql:defaultGeometry`/`hasGeometry` by feature and `asWKT`/`asGML` by geometry, so loading every feature costs one pass over the A-BOX. Never read geometries assertion by assertion inside a loop over features.
 
+Every TIME getter reads the ontology through one `TIMEOntologyReader` (private, nested in `TIMEHelper`), built per public call on the same context: it indexes each object property by individual in both directions (with its sub-properties and equivalent properties), each data property by individual, the members of each class it tests. Readers follow the OWL-TIME axioms: Allen relations count from either interval they are asserted on, an individual must be explicitly typed as the class expected (a range never types it), unreadable data counts as absent with an `OWLEvents.RaiseWarning`, coordinates are converted from the calendar they are written in, the positional uncertainty of an instant widens the interval it bounds.
+
 GEO and TIME model entities as dedicated value types rather than raw RDF: `GEOEntity`/`GEOPoint`/`GEOLine`/`GEOArea` (`GEO/GEOEntity.cs`) wrap an NTS `Geometry` and know how to serialize themselves to WKT/GML; `TIMEInstant`/`TIMEInterval`/`TIMECoordinate`/`TIMEExtent`/`TIMEUnit` (`TIME/Abstractions/`) model temporal positions/durations across reference systems, with `TIMEConverter` doing position↔coordinate and calendar-TRS conversions.
 
 ### Validators (SKOS, TIME) and the Reasoner (TIME)
