@@ -43,7 +43,7 @@ public class TIMEAfterTransitiveEntailmentRuleTest : TIMETestOntology
             new OWLObjectProperty(RDFVocabulary.TIME.INTERVAL_AFTER),
             new OWLNamedIndividual(new RDFResource("ex:Interval2")),
             new OWLNamedIndividual(new RDFResource("ex:Interval3"))));
-        List<OWLInference> inferences = await TIMEAfterTransitiveEntailmentRule.ExecuteRuleAsync(ontology);
+        List<OWLInference> inferences = await TIMEAfterTransitiveEntailmentRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(inferences);
         Assert.HasCount(1, inferences);
@@ -64,7 +64,7 @@ public class TIMEAfterTransitiveEntailmentRuleTest : TIMETestOntology
             new OWLObjectProperty(RDFVocabulary.TIME.AFTER),
             new OWLNamedIndividual(new RDFResource("ex:Instant2")),
             new OWLNamedIndividual(new RDFResource("ex:Instant3"))));
-        List<OWLInference> inferences = await TIMEAfterTransitiveEntailmentRule.ExecuteRuleAsync(ontology);
+        List<OWLInference> inferences = await TIMEAfterTransitiveEntailmentRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(inferences);
         Assert.HasCount(1, inferences);

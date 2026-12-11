@@ -43,7 +43,7 @@ public class TIMEMetByOverlappedByEntailmentRuleTest : TIMETestOntology
             new OWLObjectProperty(RDFVocabulary.TIME.INTERVAL_OVERLAPPED_BY),
             new OWLNamedIndividual(new RDFResource("ex:Interval2")),
             new OWLNamedIndividual(new RDFResource("ex:Interval3"))));
-        List<OWLInference> inferences = await TIMEMetByOverlappedByEntailmentRule.ExecuteRuleAsync(ontology);
+        List<OWLInference> inferences = await TIMEMetByOverlappedByEntailmentRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(inferences);
         Assert.HasCount(1, inferences);

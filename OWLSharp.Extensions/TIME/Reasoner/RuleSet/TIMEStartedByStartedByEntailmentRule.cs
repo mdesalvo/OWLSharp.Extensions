@@ -24,8 +24,8 @@ namespace OWLSharp.Extensions.TIME
     /// </summary>
     internal static class TIMEStartedByStartedByEntailmentRule
     {
-        internal static Task<List<OWLInference>> ExecuteRuleAsync(OWLOntology ontology)
-            => TIMEReasonerHelper.ComposeRelationsAsync(ontology, nameof(TIMEStartedByStartedByEntailmentRule),
+        internal static Task<List<OWLInference>> ExecuteRuleAsync(OWLKnowledgeContext knowledgeContext)
+            => TIMEReasonerHelper.ComposeRelationsAsync(knowledgeContext, nameof(TIMEStartedByStartedByEntailmentRule),
                 RDFVocabulary.TIME.INTERVAL_STARTED_BY, RDFVocabulary.TIME.INTERVAL_STARTED_BY, RDFVocabulary.TIME.INTERVAL_STARTED_BY);
     }
 }

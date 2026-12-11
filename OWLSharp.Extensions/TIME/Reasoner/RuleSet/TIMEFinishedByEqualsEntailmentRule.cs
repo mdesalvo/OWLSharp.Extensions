@@ -21,8 +21,8 @@ namespace OWLSharp.Extensions.TIME
 {
     internal static class TIMEFinishedByEqualsEntailmentRule
     {
-        internal static Task<List<OWLInference>> ExecuteRuleAsync(OWLOntology ontology)
-            => TIMEReasonerHelper.ComposeRelationsAsync(ontology, nameof(TIMEFinishedByEqualsEntailmentRule),
+        internal static Task<List<OWLInference>> ExecuteRuleAsync(OWLKnowledgeContext knowledgeContext)
+            => TIMEReasonerHelper.ComposeRelationsAsync(knowledgeContext, nameof(TIMEFinishedByEqualsEntailmentRule),
                 RDFVocabulary.TIME.INTERVAL_FINISHED_BY, RDFVocabulary.TIME.INTERVAL_EQUALS, RDFVocabulary.TIME.INTERVAL_FINISHED_BY);
     }
 }

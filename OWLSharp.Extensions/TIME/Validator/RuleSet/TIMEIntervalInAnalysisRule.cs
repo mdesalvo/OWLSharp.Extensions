@@ -24,65 +24,65 @@ namespace OWLSharp.Extensions.TIME
         internal static readonly string rulename = nameof(TIMEEnums.TIMEValidatorRules.IntervalInAnalysis);
         internal const string rulesugg = "There should not be OWL-TIME intervals having a clash in temporal relations (time:intervalIn VS {0})";
 
-        internal static Task<List<OWLIssue>> ExecuteRuleAsync(OWLOntology ontology)
+        internal static Task<List<OWLIssue>> ExecuteRuleAsync(OWLKnowledgeContext knowledgeContext)
         {
             List<OWLIssue> issues = new List<OWLIssue>();
-            issues.AddRange(TIMEValidatorHelper.CheckRelationClash(ontology, rulename,
+            issues.AddRange(TIMEValidatorHelper.CheckRelationClash(knowledgeContext, rulename,
                 string.Format(rulesugg, "time:intervalBefore"),
                 RDFVocabulary.TIME.INTERVAL_IN, RDFVocabulary.TIME.INTERVAL_BEFORE, false,
                 "intervals", $"time:intervalIn VS time:intervalBefore"));
 
-            issues.AddRange(TIMEValidatorHelper.CheckRelationClash(ontology, rulename,
+            issues.AddRange(TIMEValidatorHelper.CheckRelationClash(knowledgeContext, rulename,
                 string.Format(rulesugg, "time:intervalAfter"),
                 RDFVocabulary.TIME.INTERVAL_IN, RDFVocabulary.TIME.INTERVAL_AFTER, false,
                 "intervals", $"time:intervalIn VS time:intervalAfter"));
 
-            issues.AddRange(TIMEValidatorHelper.CheckRelationClash(ontology, rulename,
+            issues.AddRange(TIMEValidatorHelper.CheckRelationClash(knowledgeContext, rulename,
                 string.Format(rulesugg, "time:intervalDisjoint"),
                 RDFVocabulary.TIME.INTERVAL_IN, RDFVocabulary.TIME.INTERVAL_DISJOINT, false,
                 "intervals", $"time:intervalIn VS time:intervalDisjoint"));
 
-            issues.AddRange(TIMEValidatorHelper.CheckRelationClash(ontology, rulename,
+            issues.AddRange(TIMEValidatorHelper.CheckRelationClash(knowledgeContext, rulename,
                 string.Format(rulesugg, "time:intervalEquals"),
                 RDFVocabulary.TIME.INTERVAL_IN, RDFVocabulary.TIME.INTERVAL_EQUALS, false,
                 "intervals", $"time:intervalIn VS time:intervalEquals"));
 
-            issues.AddRange(TIMEValidatorHelper.CheckRelationClash(ontology, rulename,
+            issues.AddRange(TIMEValidatorHelper.CheckRelationClash(knowledgeContext, rulename,
                 string.Format(rulesugg, "time:intervalFinishedBy"),
                 RDFVocabulary.TIME.INTERVAL_IN, RDFVocabulary.TIME.INTERVAL_FINISHED_BY, false,
                 "intervals", $"time:intervalIn VS time:intervalFinishedBy"));
 
-            issues.AddRange(TIMEValidatorHelper.CheckRelationClash(ontology, rulename,
+            issues.AddRange(TIMEValidatorHelper.CheckRelationClash(knowledgeContext, rulename,
                 string.Format(rulesugg, "time:hasInside"),
                 RDFVocabulary.TIME.INTERVAL_IN, RDFVocabulary.TIME.HAS_INSIDE, false,
                 "intervals", $"time:intervalIn VS time:hasInside"));
 
-            issues.AddRange(TIMEValidatorHelper.CheckRelationClash(ontology, rulename,
+            issues.AddRange(TIMEValidatorHelper.CheckRelationClash(knowledgeContext, rulename,
                 string.Format(rulesugg, "time:intervalIn"),
                 RDFVocabulary.TIME.INTERVAL_IN, RDFVocabulary.TIME.INTERVAL_IN, true,
                 "intervals", $"time:intervalIn VS time:intervalIn"));
 
-            issues.AddRange(TIMEValidatorHelper.CheckRelationClash(ontology, rulename,
+            issues.AddRange(TIMEValidatorHelper.CheckRelationClash(knowledgeContext, rulename,
                 string.Format(rulesugg, "time:intervalMeets"),
                 RDFVocabulary.TIME.INTERVAL_IN, RDFVocabulary.TIME.INTERVAL_MEETS, false,
                 "intervals", $"time:intervalIn VS time:intervalMeets"));
 
-            issues.AddRange(TIMEValidatorHelper.CheckRelationClash(ontology, rulename,
+            issues.AddRange(TIMEValidatorHelper.CheckRelationClash(knowledgeContext, rulename,
                 string.Format(rulesugg, "time:intervalMetBy"),
                 RDFVocabulary.TIME.INTERVAL_IN, RDFVocabulary.TIME.INTERVAL_MET_BY, false,
                 "intervals", $"time:intervalIn VS time:intervalMetBy"));
 
-            issues.AddRange(TIMEValidatorHelper.CheckRelationClash(ontology, rulename,
+            issues.AddRange(TIMEValidatorHelper.CheckRelationClash(knowledgeContext, rulename,
                 string.Format(rulesugg, "time:intervalOverlappedBy"),
                 RDFVocabulary.TIME.INTERVAL_IN, RDFVocabulary.TIME.INTERVAL_OVERLAPPED_BY, false,
                 "intervals", $"time:intervalIn VS time:intervalOverlappedBy"));
 
-            issues.AddRange(TIMEValidatorHelper.CheckRelationClash(ontology, rulename,
+            issues.AddRange(TIMEValidatorHelper.CheckRelationClash(knowledgeContext, rulename,
                 string.Format(rulesugg, "time:intervalOverlaps"),
                 RDFVocabulary.TIME.INTERVAL_IN, RDFVocabulary.TIME.INTERVAL_OVERLAPS, false,
                 "intervals", $"time:intervalIn VS time:intervalOverlaps"));
 
-            issues.AddRange(TIMEValidatorHelper.CheckRelationClash(ontology, rulename,
+            issues.AddRange(TIMEValidatorHelper.CheckRelationClash(knowledgeContext, rulename,
                 string.Format(rulesugg, "time:intervalStartedBy"),
                 RDFVocabulary.TIME.INTERVAL_IN, RDFVocabulary.TIME.INTERVAL_STARTED_BY, false,
                 "intervals", $"time:intervalIn VS time:intervalStartedBy"));

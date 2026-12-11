@@ -57,7 +57,7 @@ public class TIMEIntervalNotDisjointAnalysisRuleTest : TIMETestOntology
                 new OWLNamedIndividual(new RDFResource("ex:IntervalA")),
                 new OWLNamedIndividual(new RDFResource("ex:IntervalC")))
         ]);
-        List<OWLIssue> issues = await TIMEIntervalNotDisjointAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await TIMEIntervalNotDisjointAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
         const string clashingRelation = "time:intervalBefore";
 
         Assert.IsNotNull(issues);
@@ -100,7 +100,7 @@ public class TIMEIntervalNotDisjointAnalysisRuleTest : TIMETestOntology
                 new OWLNamedIndividual(new RDFResource("ex:IntervalA")),
                 new OWLNamedIndividual(new RDFResource("ex:IntervalC")))
         ]);
-        List<OWLIssue> issues = await TIMEIntervalNotDisjointAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await TIMEIntervalNotDisjointAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
         const string clashingRelation = "time:intervalAfter";
 
         Assert.IsNotNull(issues);
@@ -143,7 +143,7 @@ public class TIMEIntervalNotDisjointAnalysisRuleTest : TIMETestOntology
                 new OWLNamedIndividual(new RDFResource("ex:IntervalA")),
                 new OWLNamedIndividual(new RDFResource("ex:IntervalC")))
         ]);
-        List<OWLIssue> issues = await TIMEIntervalNotDisjointAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await TIMEIntervalNotDisjointAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
         const string clashingRelation = "time:intervalDisjoint";
 
         Assert.IsNotNull(issues);

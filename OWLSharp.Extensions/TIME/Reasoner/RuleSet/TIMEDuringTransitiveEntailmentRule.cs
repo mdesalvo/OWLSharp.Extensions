@@ -21,8 +21,8 @@ namespace OWLSharp.Extensions.TIME
 {
     internal static class TIMEDuringTransitiveEntailmentRule
     {
-        internal static Task<List<OWLInference>> ExecuteRuleAsync(OWLOntology ontology)
-            => TIMEReasonerHelper.ComposeRelationsAsync(ontology, nameof(TIMEDuringTransitiveEntailmentRule),
+        internal static Task<List<OWLInference>> ExecuteRuleAsync(OWLKnowledgeContext knowledgeContext)
+            => TIMEReasonerHelper.ComposeRelationsAsync(knowledgeContext, nameof(TIMEDuringTransitiveEntailmentRule),
                 RDFVocabulary.TIME.INTERVAL_DURING, RDFVocabulary.TIME.INTERVAL_DURING, RDFVocabulary.TIME.INTERVAL_DURING);
     }
 }

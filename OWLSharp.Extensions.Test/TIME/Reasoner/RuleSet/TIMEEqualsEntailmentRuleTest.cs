@@ -42,7 +42,7 @@ public class TIMEEqualsEntailmentRuleTest : TIMETestOntology
             new OWLObjectProperty(RDFVocabulary.TIME.INTERVAL_FINISHES),
             new OWLNamedIndividual(new RDFResource("ex:Interval1")),
             new OWLNamedIndividual(new RDFResource("ex:Interval2"))));
-        List<OWLInference> inferences = await TIMEEqualsEntailmentRule.ExecuteRuleAsync(ontology);
+        List<OWLInference> inferences = await TIMEEqualsEntailmentRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(inferences);
         Assert.HasCount(2, inferences);

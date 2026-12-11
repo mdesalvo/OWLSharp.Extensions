@@ -57,7 +57,7 @@ public class TIMEInstantAfterAnalysisRuleTest : TIMETestOntology
                 new OWLNamedIndividual(new RDFResource("ex:InstantA")),
                 new OWLNamedIndividual(new RDFResource("ex:InstantC")))
         ]);
-        List<OWLIssue> issues = await TIMEInstantAfterAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await TIMEInstantAfterAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(issues);
         Assert.HasCount(2, issues);
@@ -101,7 +101,7 @@ public class TIMEInstantAfterAnalysisRuleTest : TIMETestOntology
                 new OWLNamedIndividual(new RDFResource("ex:InstantA")),
                 new OWLNamedIndividual(new RDFResource("ex:InstantC")))
         ]);
-        List<OWLIssue> issues = await TIMEInstantAfterAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await TIMEInstantAfterAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(issues);
         Assert.HasCount(1, issues);

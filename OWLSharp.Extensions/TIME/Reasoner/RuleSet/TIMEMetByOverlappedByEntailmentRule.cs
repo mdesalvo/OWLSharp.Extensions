@@ -24,8 +24,8 @@ namespace OWLSharp.Extensions.TIME
     /// </summary>
     internal static class TIMEMetByOverlappedByEntailmentRule
     {
-        internal static Task<List<OWLInference>> ExecuteRuleAsync(OWLOntology ontology)
-            => TIMEReasonerHelper.ComposeRelationsAsync(ontology, nameof(TIMEMetByOverlappedByEntailmentRule),
+        internal static Task<List<OWLInference>> ExecuteRuleAsync(OWLKnowledgeContext knowledgeContext)
+            => TIMEReasonerHelper.ComposeRelationsAsync(knowledgeContext, nameof(TIMEMetByOverlappedByEntailmentRule),
                 RDFVocabulary.TIME.INTERVAL_MET_BY, RDFVocabulary.TIME.INTERVAL_OVERLAPPED_BY, RDFVocabulary.TIME.INTERVAL_AFTER);
     }
 }

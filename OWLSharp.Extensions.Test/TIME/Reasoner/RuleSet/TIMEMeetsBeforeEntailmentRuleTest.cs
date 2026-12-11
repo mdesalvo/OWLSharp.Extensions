@@ -43,7 +43,7 @@ public class TIMEMeetsBeforeEntailmentRuleTest : TIMETestOntology
             new OWLObjectProperty(RDFVocabulary.TIME.INTERVAL_BEFORE),
             new OWLNamedIndividual(new RDFResource("ex:Interval2")),
             new OWLNamedIndividual(new RDFResource("ex:Interval3"))));
-        List<OWLInference> inferences = await TIMEMeetsBeforeEntailmentRule.ExecuteRuleAsync(ontology);
+        List<OWLInference> inferences = await TIMEMeetsBeforeEntailmentRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(inferences);
         Assert.HasCount(1, inferences);

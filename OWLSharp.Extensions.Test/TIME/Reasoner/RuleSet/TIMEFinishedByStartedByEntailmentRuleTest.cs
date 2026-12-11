@@ -43,7 +43,7 @@ public class TIMEFinishedByStartedByEntailmentRuleTest : TIMETestOntology
             new OWLObjectProperty(RDFVocabulary.TIME.INTERVAL_STARTED_BY),
             new OWLNamedIndividual(new RDFResource("ex:Interval2")),
             new OWLNamedIndividual(new RDFResource("ex:Interval3"))));
-        List<OWLInference> inferences = await TIMEFinishedByStartedByEntailmentRule.ExecuteRuleAsync(ontology);
+        List<OWLInference> inferences = await TIMEFinishedByStartedByEntailmentRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(inferences);
         Assert.HasCount(1, inferences);

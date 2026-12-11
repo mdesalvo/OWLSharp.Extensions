@@ -43,7 +43,7 @@ public class TIMEMetByMetByEntailmentRuleTest : TIMETestOntology
             new OWLObjectProperty(RDFVocabulary.TIME.INTERVAL_MET_BY),
             new OWLNamedIndividual(new RDFResource("ex:Interval2")),
             new OWLNamedIndividual(new RDFResource("ex:Interval3"))));
-        List<OWLInference> inferences = await TIMEMetByMetByEntailmentRule.ExecuteRuleAsync(ontology);
+        List<OWLInference> inferences = await TIMEMetByMetByEntailmentRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(inferences);
         Assert.HasCount(1, inferences);

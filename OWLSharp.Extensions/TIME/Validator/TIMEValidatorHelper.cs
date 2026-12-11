@@ -20,35 +20,38 @@ using System.Linq;
 namespace OWLSharp.Extensions.TIME
 {
     /// <summary>
-    /// Shared clash-detection helper backing the OWL-TIME validator rules, replacing per-rule SWRL antecedent/consequent
-    /// scaffolding with a direct axiom check: given "?I1 propertyA ?I2", flags an issue for every pair also found in
-    /// "?I1 propertyB ?I2" (or "?I2 propertyB ?I1" when <c>invertB</c> is set), I1/I2 distinct.
+    /// Detects the pairs of OWL-TIME entities on which two temporal relations clash, for the OWL-TIME validator rules.
     /// </summary>
     internal static class TIMEValidatorHelper
     {
-        internal static List<OWLIssue> CheckRelationClash(OWLOntology ontology, string ruleName, string ruleSuggestion,
+        /// <summary>
+        /// Flags every pair "?I1 propertyA ?I2" also found in "?I1 propertyB ?I2" (or "?I2 propertyB ?I1" when invertB is set), with I1 and I2 distinct.
+        /// </summary>
+        internal static List<OWLIssue> CheckRelationClash(OWLKnowledgeContext knowledgeContext, string ruleName, string ruleSuggestion,
             RDFResource propertyA, RDFResource propertyB, bool invertB, string entityKindPlural, string clashPhrase)
         {
+            //The clashes found, one per pair of entities
             List<OWLIssue> issues = new List<OWLIssue>();
 
-            List<OWLObjectPropertyAssertion> objPropAsns = OWLAssertionAxiomHelper.CalibrateObjectAssertions(ontology);
-            List<OWLObjectPropertyAssertion> aAsns = OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, propertyA.ToEntity<OWLObjectProperty>());
-            List<OWLObjectPropertyAssertion> bAsns = OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, propertyB.ToEntity<OWLObjectProperty>());
+            //The pairs held by the relation B, read in the direction the clash compares them with the relation A
+            HashSet<(long, long)> bPairs = new HashSet<(long, long)>(
+                knowledgeContext.GetObjectAssertions(new OWLObjectProperty(propertyB)).Select(asn => invertB
+                    ? (asn.TargetIndividualExpression.GetIRI().PatternMemberID, asn.SourceIndividualExpression.GetIRI().PatternMemberID)
+                    : (asn.SourceIndividualExpression.GetIRI().PatternMemberID, asn.TargetIndividualExpression.GetIRI().PatternMemberID)));
 
-            HashSet<(RDFResource, RDFResource)> bPairs = new HashSet<(RDFResource, RDFResource)>(
-                bAsns.Select(asn => invertB
-                    ? (asn.TargetIndividualExpression.GetIRI(), asn.SourceIndividualExpression.GetIRI())
-                    : (asn.SourceIndividualExpression.GetIRI(), asn.TargetIndividualExpression.GetIRI())));
-
-            foreach (OWLObjectPropertyAssertion aAsn in aAsns)
+            //Every pair held by the relation A clashes if the relation B holds it too
+            foreach (OWLObjectPropertyAssertion aAsn in knowledgeContext.GetObjectAssertions(new OWLObjectProperty(propertyA)))
             {
+                //?I1 and ?I2 are the entities the relation A puts in order
                 RDFResource i1 = aAsn.SourceIndividualExpression.GetIRI();
                 RDFResource i2 = aAsn.TargetIndividualExpression.GetIRI();
 
+                //An entity related to itself is no pair of entities to adjust
                 if (i1.Equals(i2))
                     continue;
 
-                if (bPairs.Contains((i1, i2)))
+                //The relation B holding the same pair makes the two entities clash
+                if (bPairs.Contains((i1.PatternMemberID, i2.PatternMemberID)))
                     issues.Add(new OWLIssue(
                         OWLEnums.OWLIssueSeverity.Error,
                         ruleName,
@@ -56,6 +59,7 @@ namespace OWLSharp.Extensions.TIME
                         $"TIME {entityKindPlural} '{i1}' and '{i2}' should be adjusted to not clash on temporal relations ({clashPhrase})"));
             }
 
+            //The clashes go to the validator, which reports them under the rule
             return issues;
         }
     }

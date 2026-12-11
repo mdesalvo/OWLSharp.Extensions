@@ -12,6 +12,7 @@
 */
 
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using OWLSharp.Ontology;
 using OWLSharp.Reasoner;
@@ -22,7 +23,7 @@ namespace OWLSharp.Extensions.TIME
 {
     internal static class TIMEEqualsEntailmentRule
     {
-        internal static Task<List<OWLInference>> ExecuteRuleAsync(OWLOntology ontology)
+        internal static async Task<List<OWLInference>> ExecuteRuleAsync(OWLKnowledgeContext knowledgeContext)
         {
             SWRLRule swrlRule = new SWRLRule(
                 new RDFPlainLiteral(nameof(TIMEEqualsEntailmentRule)),
@@ -50,7 +51,20 @@ namespace OWLSharp.Extensions.TIME
                     }
                 });
 
-            return swrlRule.ApplyToOntologyAsync(ontology);
+            //The equalities the ontology already asserts, which the SWRL engine gives back too although they are no news
+            HashSet<(long, long)> equalsPairs = new HashSet<(long, long)>(
+                knowledgeContext.GetObjectAssertions(new OWLObjectProperty(RDFVocabulary.TIME.INTERVAL_EQUALS)).Select(asn =>
+                    (asn.SourceIndividualExpression.GetIRI().PatternMemberID, asn.TargetIndividualExpression.GetIRI().PatternMemberID)));
+
+            //The equalities the antecedent binds on the intervals of the ontology
+            List<OWLInference> inferences = await swrlRule.ApplyToOntologyAsync(knowledgeContext.Ontology);
+
+            //Only the equalities the ontology does not assert yet are entailed
+            inferences.RemoveAll(inf => inf.Axiom is OWLObjectPropertyAssertion equalsAsn
+                && equalsPairs.Contains((equalsAsn.SourceIndividualExpression.GetIRI().PatternMemberID, equalsAsn.TargetIndividualExpression.GetIRI().PatternMemberID)));
+
+            //The new equalities go to the reasoner, which merges them at the end of the round
+            return inferences;
         }
     }
 }

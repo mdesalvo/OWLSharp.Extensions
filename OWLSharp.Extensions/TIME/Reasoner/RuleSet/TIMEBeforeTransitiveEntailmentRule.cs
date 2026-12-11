@@ -21,12 +21,12 @@ namespace OWLSharp.Extensions.TIME
 {
     internal static class TIMEBeforeTransitiveEntailmentRule
     {
-        internal static async Task<List<OWLInference>> ExecuteRuleAsync(OWLOntology ontology)
+        internal static async Task<List<OWLInference>> ExecuteRuleAsync(OWLKnowledgeContext knowledgeContext)
         {
             List<OWLInference> inferences = new List<OWLInference>();
-            inferences.AddRange(await TIMEReasonerHelper.ComposeRelationsAsync(ontology, nameof(TIMEBeforeTransitiveEntailmentRule),
+            inferences.AddRange(await TIMEReasonerHelper.ComposeRelationsAsync(knowledgeContext, nameof(TIMEBeforeTransitiveEntailmentRule),
                 RDFVocabulary.TIME.BEFORE, RDFVocabulary.TIME.BEFORE, RDFVocabulary.TIME.BEFORE));
-            inferences.AddRange(await TIMEReasonerHelper.ComposeRelationsAsync(ontology, nameof(TIMEBeforeTransitiveEntailmentRule),
+            inferences.AddRange(await TIMEReasonerHelper.ComposeRelationsAsync(knowledgeContext, nameof(TIMEBeforeTransitiveEntailmentRule),
                 RDFVocabulary.TIME.INTERVAL_BEFORE, RDFVocabulary.TIME.INTERVAL_BEFORE, RDFVocabulary.TIME.INTERVAL_BEFORE));
             return inferences;
         }

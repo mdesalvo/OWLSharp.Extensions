@@ -57,7 +57,7 @@ public class TIMEIntervalInAnalysisRuleTest : TIMETestOntology
                 new OWLNamedIndividual(new RDFResource("ex:IntervalA")),
                 new OWLNamedIndividual(new RDFResource("ex:IntervalC")))
         ]);
-        List<OWLIssue> issues = await TIMEIntervalInAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await TIMEIntervalInAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
         const string clashingRelation = "time:intervalBefore";
 
         Assert.IsNotNull(issues);
@@ -100,7 +100,7 @@ public class TIMEIntervalInAnalysisRuleTest : TIMETestOntology
                 new OWLNamedIndividual(new RDFResource("ex:IntervalA")),
                 new OWLNamedIndividual(new RDFResource("ex:IntervalC")))
         ]);
-        List<OWLIssue> issues = await TIMEIntervalInAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await TIMEIntervalInAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
         const string clashingRelation = "time:intervalAfter";
 
         Assert.IsNotNull(issues);
@@ -143,7 +143,7 @@ public class TIMEIntervalInAnalysisRuleTest : TIMETestOntology
                 new OWLNamedIndividual(new RDFResource("ex:IntervalA")),
                 new OWLNamedIndividual(new RDFResource("ex:IntervalC")))
         ]);
-        List<OWLIssue> issues = await TIMEIntervalInAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await TIMEIntervalInAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
         const string clashingRelation = "time:intervalDisjoint";
 
         Assert.IsNotNull(issues);
@@ -186,7 +186,7 @@ public class TIMEIntervalInAnalysisRuleTest : TIMETestOntology
                 new OWLNamedIndividual(new RDFResource("ex:IntervalA")),
                 new OWLNamedIndividual(new RDFResource("ex:IntervalC")))
         ]);
-        List<OWLIssue> issues = await TIMEIntervalInAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await TIMEIntervalInAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
         const string clashingRelation = "time:intervalEquals";
 
         Assert.IsNotNull(issues);
@@ -229,7 +229,7 @@ public class TIMEIntervalInAnalysisRuleTest : TIMETestOntology
                 new OWLNamedIndividual(new RDFResource("ex:IntervalA")),
                 new OWLNamedIndividual(new RDFResource("ex:IntervalC")))
         ]);
-        List<OWLIssue> issues = await TIMEIntervalInAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await TIMEIntervalInAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
         const string clashingRelation = "time:intervalFinishedBy";
 
         Assert.IsNotNull(issues);
@@ -272,7 +272,7 @@ public class TIMEIntervalInAnalysisRuleTest : TIMETestOntology
                 new OWLNamedIndividual(new RDFResource("ex:IntervalA")),
                 new OWLNamedIndividual(new RDFResource("ex:IntervalC")))
         ]);
-        List<OWLIssue> issues = await TIMEIntervalInAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await TIMEIntervalInAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
         const string clashingRelation = "time:hasInside";
 
         Assert.IsNotNull(issues);
@@ -315,7 +315,7 @@ public class TIMEIntervalInAnalysisRuleTest : TIMETestOntology
                 new OWLNamedIndividual(new RDFResource("ex:IntervalA")),
                 new OWLNamedIndividual(new RDFResource("ex:IntervalC")))
         ]);
-        List<OWLIssue> issues = await TIMEIntervalInAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await TIMEIntervalInAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
         const string clashingRelation = "time:intervalIn";
 
         Assert.IsNotNull(issues);
@@ -362,7 +362,7 @@ public class TIMEIntervalInAnalysisRuleTest : TIMETestOntology
                 new OWLNamedIndividual(new RDFResource("ex:IntervalA")),
                 new OWLNamedIndividual(new RDFResource("ex:IntervalC")))
         ]);
-        List<OWLIssue> issues = await TIMEIntervalInAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await TIMEIntervalInAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
         const string clashingRelation = "time:intervalMeets";
 
         Assert.IsNotNull(issues);
@@ -405,7 +405,7 @@ public class TIMEIntervalInAnalysisRuleTest : TIMETestOntology
                 new OWLNamedIndividual(new RDFResource("ex:IntervalA")),
                 new OWLNamedIndividual(new RDFResource("ex:IntervalC")))
         ]);
-        List<OWLIssue> issues = await TIMEIntervalInAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await TIMEIntervalInAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
         const string clashingRelation = "time:intervalMetBy";
 
         Assert.IsNotNull(issues);
@@ -448,7 +448,7 @@ public class TIMEIntervalInAnalysisRuleTest : TIMETestOntology
                 new OWLNamedIndividual(new RDFResource("ex:IntervalA")),
                 new OWLNamedIndividual(new RDFResource("ex:IntervalC")))
         ]);
-        List<OWLIssue> issues = await TIMEIntervalInAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await TIMEIntervalInAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
         const string clashingRelation = "time:intervalOverlappedBy";
 
         Assert.IsNotNull(issues);
@@ -491,7 +491,7 @@ public class TIMEIntervalInAnalysisRuleTest : TIMETestOntology
                 new OWLNamedIndividual(new RDFResource("ex:IntervalA")),
                 new OWLNamedIndividual(new RDFResource("ex:IntervalC")))
         ]);
-        List<OWLIssue> issues = await TIMEIntervalInAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await TIMEIntervalInAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
         const string clashingRelation = "time:intervalOverlaps";
 
         Assert.IsNotNull(issues);
@@ -534,7 +534,7 @@ public class TIMEIntervalInAnalysisRuleTest : TIMETestOntology
                 new OWLNamedIndividual(new RDFResource("ex:IntervalA")),
                 new OWLNamedIndividual(new RDFResource("ex:IntervalC")))
         ]);
-        List<OWLIssue> issues = await TIMEIntervalInAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await TIMEIntervalInAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
         const string clashingRelation = "time:intervalStartedBy";
 
         Assert.IsNotNull(issues);

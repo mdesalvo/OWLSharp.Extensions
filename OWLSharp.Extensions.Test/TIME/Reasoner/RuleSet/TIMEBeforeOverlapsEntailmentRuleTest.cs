@@ -43,7 +43,7 @@ public class TIMEBeforeOverlapsEntailmentRuleTest : TIMETestOntology
             new OWLObjectProperty(RDFVocabulary.TIME.INTERVAL_OVERLAPS),
             new OWLNamedIndividual(new RDFResource("ex:Interval2")),
             new OWLNamedIndividual(new RDFResource("ex:Interval3"))));
-        List<OWLInference> inferences = await TIMEBeforeOverlapsEntailmentRule.ExecuteRuleAsync(ontology);
+        List<OWLInference> inferences = await TIMEBeforeOverlapsEntailmentRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(inferences);
         Assert.HasCount(1, inferences);

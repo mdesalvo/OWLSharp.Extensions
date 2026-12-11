@@ -21,44 +21,54 @@ using System.Threading.Tasks;
 namespace OWLSharp.Extensions.TIME
 {
     /// <summary>
-    /// Shared entailment helper backing the OWL-TIME reasoner rules, replacing per-rule SWRL antecedent/consequent
-    /// scaffolding with a direct axiom join: given "?I1 propertyR1 ?I2" and "?I2 propertyR2 ?I3" (I1,I2,I3 pairwise
-    /// distinct), it entails "?I1 propertyResult ?I3". This covers both Allen composition (propertyR1 != propertyR2)
-    /// and self-transitivity (propertyR1 == propertyR2 == propertyResult) of a single relation.
+    /// Composes the temporal relations of the OWL-TIME reasoner rules: Allen compositions and transitivity of a single relation.
     /// </summary>
     internal static class TIMEReasonerHelper
     {
-        internal static Task<List<OWLInference>> ComposeRelationsAsync(OWLOntology ontology, string ruleName,
+        /// <summary>
+        /// Entails "?I1 propertyResult ?I3" from "?I1 propertyR1 ?I2" and "?I2 propertyR2 ?I3", with I1, I2, I3 pairwise distinct.
+        /// </summary>
+        internal static Task<List<OWLInference>> ComposeRelationsAsync(OWLKnowledgeContext knowledgeContext, string ruleName,
             RDFResource propertyR1, RDFResource propertyR2, RDFResource propertyResult, bool alsoInverse = false)
         {
+            //The new pairs of the resulting relation, which the reasoner merges into the ontology
             List<OWLInference> inferences = new List<OWLInference>();
 
-            List<OWLObjectPropertyAssertion> objPropAsns = OWLAssertionAxiomHelper.CalibrateObjectAssertions(ontology);
-            List<OWLObjectPropertyAssertion> r1Asns = OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, propertyR1.ToEntity<OWLObjectProperty>());
-            List<OWLObjectPropertyAssertion> r2Asns = OWLAssertionAxiomHelper.SelectObjectAssertionsByOPEX(objPropAsns, propertyR2.ToEntity<OWLObjectProperty>());
+            //The pairs the resulting relation already holds: a composition reached again, by the ontology or by another middle interval, is no news.
+            //Without them a closed chain of N intervals would hand the reasoner about N^3/6 known pairs at each round, to be discarded after.
+            HashSet<(long, long)> resultPairs = new HashSet<(long, long)>(
+                knowledgeContext.GetObjectAssertions(new OWLObjectProperty(propertyResult)).Select(asn =>
+                    (asn.SourceIndividualExpression.GetIRI().PatternMemberID, asn.TargetIndividualExpression.GetIRI().PatternMemberID)));
 
-            //Index the R2 assertions by their source individual, to join them against R1 assertions on the shared middle individual (?I2)
-            ILookup<RDFResource, RDFResource> r2BySource = r2Asns.ToLookup(
-                asn => asn.SourceIndividualExpression.GetIRI(),
+            //The R2 assertions by their source individual, to join them against the R1 assertions on the shared middle individual (?I2)
+            ILookup<long, RDFResource> r2BySource = knowledgeContext.GetObjectAssertions(new OWLObjectProperty(propertyR2)).ToLookup(
+                asn => asn.SourceIndividualExpression.GetIRI().PatternMemberID,
                 asn => asn.TargetIndividualExpression.GetIRI());
 
-            foreach (OWLObjectPropertyAssertion r1Asn in r1Asns)
+            //Every R1 assertion "?I1 propertyR1 ?I2" opens the chains that start from ?I1 and go through ?I2
+            foreach (OWLObjectPropertyAssertion r1Asn in knowledgeContext.GetObjectAssertions(new OWLObjectProperty(propertyR1)))
             {
+                //?I1 is where the chain starts, ?I2 the middle interval it goes through
                 RDFResource i1 = r1Asn.SourceIndividualExpression.GetIRI();
                 RDFResource i2 = r1Asn.TargetIndividualExpression.GetIRI();
 
-                foreach (RDFResource i3 in r2BySource[i2])
+                //Every R2 assertion leaving ?I2 closes one chain on its target ?I3
+                foreach (RDFResource i3 in r2BySource[i2.PatternMemberID])
                 {
+                    //An interval related to itself through the chain tells nothing about the order of two intervals
                     if (i1.Equals(i2) || i1.Equals(i3) || i2.Equals(i3))
                         continue;
 
-                    inferences.Add(new OWLInference(ruleName,
-                        new OWLObjectPropertyAssertion(
-                            new OWLObjectProperty(propertyResult),
-                            new OWLNamedIndividual(i1),
-                            new OWLNamedIndividual(i3))));
+                    //The pair is entailed when the resulting relation does not hold it yet
+                    if (resultPairs.Add((i1.PatternMemberID, i3.PatternMemberID)))
+                        inferences.Add(new OWLInference(ruleName,
+                            new OWLObjectPropertyAssertion(
+                                new OWLObjectProperty(propertyResult),
+                                new OWLNamedIndividual(i1),
+                                new OWLNamedIndividual(i3))));
 
-                    if (alsoInverse)
+                    //A symmetric resulting relation (as time:intervalEquals) also holds the pair read backwards
+                    if (alsoInverse && resultPairs.Add((i3.PatternMemberID, i1.PatternMemberID)))
                         inferences.Add(new OWLInference(ruleName,
                             new OWLObjectPropertyAssertion(
                                 new OWLObjectProperty(propertyResult),
@@ -67,6 +77,7 @@ namespace OWLSharp.Extensions.TIME
                 }
             }
 
+            //The new pairs go to the reasoner, which drops those found by more rules of the round before merging them
             return Task.FromResult(inferences);
         }
     }

@@ -76,9 +76,9 @@ namespace OWLSharp.Extensions.TIME
                 Dictionary<string, List<OWLInference>> inferenceRegistry = new Dictionary<string, List<OWLInference>>(Rules.Count);
                 Rules.ForEach(timeRule => inferenceRegistry.Add(timeRule.ToString(), null));
 
-                //Initialize axioms XML
-                Task<HashSet<string>> dtPropAsnAxiomsTask = Task.Run(() => new HashSet<string>(ontology.GetAssertionAxiomsOfType<OWLDataPropertyAssertion>().Select(asn => asn.GetXML())));
-                Task<HashSet<string>> opPropAsnAxiomsTask = Task.Run(() => new HashSet<string>(ontology.GetAssertionAxiomsOfType<OWLObjectPropertyAssertion>().Select(asn => asn.GetXML())));
+                //The rules of this round share one reading of the assertions, indexed by property: the next round, if any,
+                //reads the ontology anew with the inferences of this one merged in
+                OWLKnowledgeContext knowledgeContext = new OWLKnowledgeContext(ontology);
 
                 //Execute OWL-TIME reasoner rules
 #if !NET8_0_OR_GREATER
@@ -92,320 +92,308 @@ namespace OWLSharp.Extensions.TIME
                     switch (rule)
                     {
                         case TIMEEnums.TIMEReasonerRules.AfterEqualsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.AfterEqualsEntailment)] = await TIMEAfterEqualsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.AfterEqualsEntailment)] = await TIMEAfterEqualsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.AfterFinishesEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.AfterFinishesEntailment)] = await TIMEAfterFinishesEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.AfterFinishesEntailment)] = await TIMEAfterFinishesEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.AfterMetByEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.AfterMetByEntailment)] = await TIMEAfterMetByEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.AfterMetByEntailment)] = await TIMEAfterMetByEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.AfterTransitiveEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.AfterTransitiveEntailment)] = await TIMEAfterTransitiveEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.AfterTransitiveEntailment)] = await TIMEAfterTransitiveEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.BeforeEqualsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.BeforeEqualsEntailment)] = await TIMEBeforeEqualsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.BeforeEqualsEntailment)] = await TIMEBeforeEqualsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.BeforeMeetsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.BeforeMeetsEntailment)] = await TIMEBeforeMeetsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.BeforeMeetsEntailment)] = await TIMEBeforeMeetsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.BeforeStartsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.BeforeStartsEntailment)] = await TIMEBeforeStartsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.BeforeStartsEntailment)] = await TIMEBeforeStartsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.BeforeTransitiveEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.BeforeTransitiveEntailment)] = await TIMEBeforeTransitiveEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.BeforeTransitiveEntailment)] = await TIMEBeforeTransitiveEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.ContainsEqualsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.ContainsEqualsEntailment)] = await TIMEContainsEqualsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.ContainsEqualsEntailment)] = await TIMEContainsEqualsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.ContainsTransitiveEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.ContainsTransitiveEntailment)] = await TIMEContainsTransitiveEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.ContainsTransitiveEntailment)] = await TIMEContainsTransitiveEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.DuringEqualsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.DuringEqualsEntailment)] = await TIMEDuringEqualsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.DuringEqualsEntailment)] = await TIMEDuringEqualsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.DuringTransitiveEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.DuringTransitiveEntailment)] = await TIMEDuringTransitiveEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.DuringTransitiveEntailment)] = await TIMEDuringTransitiveEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.EqualsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.EqualsEntailment)] = await TIMEEqualsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.EqualsEntailment)] = await TIMEEqualsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.EqualsInverseEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.EqualsInverseEntailment)] = await TIMEEqualsInverseEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.EqualsInverseEntailment)] = await TIMEEqualsInverseEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.EqualsTransitiveEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.EqualsTransitiveEntailment)] = await TIMEEqualsTransitiveEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.EqualsTransitiveEntailment)] = await TIMEEqualsTransitiveEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.FinishedByEqualsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.FinishedByEqualsEntailment)] = await TIMEFinishedByEqualsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.FinishedByEqualsEntailment)] = await TIMEFinishedByEqualsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.FinishesEqualsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.FinishesEqualsEntailment)] = await TIMEFinishesEqualsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.FinishesEqualsEntailment)] = await TIMEFinishesEqualsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.MeetsEqualsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.MeetsEqualsEntailment)] = await TIMEMeetsEqualsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.MeetsEqualsEntailment)] = await TIMEMeetsEqualsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.MeetsStartsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.MeetsStartsEntailment)] = await TIMEMeetsStartsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.MeetsStartsEntailment)] = await TIMEMeetsStartsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.MetByEqualsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.MetByEqualsEntailment)] = await TIMEMetByEqualsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.MetByEqualsEntailment)] = await TIMEMetByEqualsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.OverlappedByEqualsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.OverlappedByEqualsEntailment)] = await TIMEOverlappedByEqualsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.OverlappedByEqualsEntailment)] = await TIMEOverlappedByEqualsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.OverlapsEqualsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.OverlapsEqualsEntailment)] = await TIMEOverlapsEqualsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.OverlapsEqualsEntailment)] = await TIMEOverlapsEqualsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.StartsEqualsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.StartsEqualsEntailment)] = await TIMEStartsEqualsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.StartsEqualsEntailment)] = await TIMEStartsEqualsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.StartedByEqualsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.StartedByEqualsEntailment)] = await TIMEStartedByEqualsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.StartedByEqualsEntailment)] = await TIMEStartedByEqualsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.AfterContainsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.AfterContainsEntailment)] = await TIMEAfterContainsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.AfterContainsEntailment)] = await TIMEAfterContainsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.AfterFinishedByEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.AfterFinishedByEntailment)] = await TIMEAfterFinishedByEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.AfterFinishedByEntailment)] = await TIMEAfterFinishedByEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.AfterOverlappedByEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.AfterOverlappedByEntailment)] = await TIMEAfterOverlappedByEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.AfterOverlappedByEntailment)] = await TIMEAfterOverlappedByEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.AfterStartedByEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.AfterStartedByEntailment)] = await TIMEAfterStartedByEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.AfterStartedByEntailment)] = await TIMEAfterStartedByEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.BeforeContainsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.BeforeContainsEntailment)] = await TIMEBeforeContainsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.BeforeContainsEntailment)] = await TIMEBeforeContainsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.BeforeFinishedByEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.BeforeFinishedByEntailment)] = await TIMEBeforeFinishedByEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.BeforeFinishedByEntailment)] = await TIMEBeforeFinishedByEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.BeforeOverlapsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.BeforeOverlapsEntailment)] = await TIMEBeforeOverlapsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.BeforeOverlapsEntailment)] = await TIMEBeforeOverlapsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.BeforeStartedByEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.BeforeStartedByEntailment)] = await TIMEBeforeStartedByEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.BeforeStartedByEntailment)] = await TIMEBeforeStartedByEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.ContainsFinishedByEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.ContainsFinishedByEntailment)] = await TIMEContainsFinishedByEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.ContainsFinishedByEntailment)] = await TIMEContainsFinishedByEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.ContainsStartedByEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.ContainsStartedByEntailment)] = await TIMEContainsStartedByEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.ContainsStartedByEntailment)] = await TIMEContainsStartedByEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.DuringAfterEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.DuringAfterEntailment)] = await TIMEDuringAfterEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.DuringAfterEntailment)] = await TIMEDuringAfterEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.DuringBeforeEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.DuringBeforeEntailment)] = await TIMEDuringBeforeEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.DuringBeforeEntailment)] = await TIMEDuringBeforeEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.DuringFinishesEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.DuringFinishesEntailment)] = await TIMEDuringFinishesEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.DuringFinishesEntailment)] = await TIMEDuringFinishesEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.DuringMeetsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.DuringMeetsEntailment)] = await TIMEDuringMeetsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.DuringMeetsEntailment)] = await TIMEDuringMeetsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.DuringMetByEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.DuringMetByEntailment)] = await TIMEDuringMetByEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.DuringMetByEntailment)] = await TIMEDuringMetByEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.DuringStartsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.DuringStartsEntailment)] = await TIMEDuringStartsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.DuringStartsEntailment)] = await TIMEDuringStartsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.EqualsAfterEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.EqualsAfterEntailment)] = await TIMEEqualsAfterEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.EqualsAfterEntailment)] = await TIMEEqualsAfterEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.EqualsBeforeEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.EqualsBeforeEntailment)] = await TIMEEqualsBeforeEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.EqualsBeforeEntailment)] = await TIMEEqualsBeforeEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.EqualsContainsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.EqualsContainsEntailment)] = await TIMEEqualsContainsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.EqualsContainsEntailment)] = await TIMEEqualsContainsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.EqualsDuringEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.EqualsDuringEntailment)] = await TIMEEqualsDuringEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.EqualsDuringEntailment)] = await TIMEEqualsDuringEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.EqualsFinishedByEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.EqualsFinishedByEntailment)] = await TIMEEqualsFinishedByEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.EqualsFinishedByEntailment)] = await TIMEEqualsFinishedByEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.EqualsFinishesEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.EqualsFinishesEntailment)] = await TIMEEqualsFinishesEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.EqualsFinishesEntailment)] = await TIMEEqualsFinishesEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.EqualsMeetsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.EqualsMeetsEntailment)] = await TIMEEqualsMeetsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.EqualsMeetsEntailment)] = await TIMEEqualsMeetsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.EqualsMetByEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.EqualsMetByEntailment)] = await TIMEEqualsMetByEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.EqualsMetByEntailment)] = await TIMEEqualsMetByEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.EqualsOverlappedByEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.EqualsOverlappedByEntailment)] = await TIMEEqualsOverlappedByEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.EqualsOverlappedByEntailment)] = await TIMEEqualsOverlappedByEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.EqualsOverlapsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.EqualsOverlapsEntailment)] = await TIMEEqualsOverlapsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.EqualsOverlapsEntailment)] = await TIMEEqualsOverlapsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.EqualsStartedByEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.EqualsStartedByEntailment)] = await TIMEEqualsStartedByEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.EqualsStartedByEntailment)] = await TIMEEqualsStartedByEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.EqualsStartsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.EqualsStartsEntailment)] = await TIMEEqualsStartsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.EqualsStartsEntailment)] = await TIMEEqualsStartsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.FinishedByBeforeEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.FinishedByBeforeEntailment)] = await TIMEFinishedByBeforeEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.FinishedByBeforeEntailment)] = await TIMEFinishedByBeforeEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.FinishedByContainsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.FinishedByContainsEntailment)] = await TIMEFinishedByContainsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.FinishedByContainsEntailment)] = await TIMEFinishedByContainsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.FinishedByFinishedByEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.FinishedByFinishedByEntailment)] = await TIMEFinishedByFinishedByEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.FinishedByFinishedByEntailment)] = await TIMEFinishedByFinishedByEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.FinishedByMeetsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.FinishedByMeetsEntailment)] = await TIMEFinishedByMeetsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.FinishedByMeetsEntailment)] = await TIMEFinishedByMeetsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.FinishedByOverlapsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.FinishedByOverlapsEntailment)] = await TIMEFinishedByOverlapsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.FinishedByOverlapsEntailment)] = await TIMEFinishedByOverlapsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.FinishedByStartedByEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.FinishedByStartedByEntailment)] = await TIMEFinishedByStartedByEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.FinishedByStartedByEntailment)] = await TIMEFinishedByStartedByEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.FinishedByStartsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.FinishedByStartsEntailment)] = await TIMEFinishedByStartsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.FinishedByStartsEntailment)] = await TIMEFinishedByStartsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.FinishesAfterEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.FinishesAfterEntailment)] = await TIMEFinishesAfterEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.FinishesAfterEntailment)] = await TIMEFinishesAfterEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.FinishesBeforeEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.FinishesBeforeEntailment)] = await TIMEFinishesBeforeEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.FinishesBeforeEntailment)] = await TIMEFinishesBeforeEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.FinishesDuringEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.FinishesDuringEntailment)] = await TIMEFinishesDuringEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.FinishesDuringEntailment)] = await TIMEFinishesDuringEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.FinishesFinishesEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.FinishesFinishesEntailment)] = await TIMEFinishesFinishesEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.FinishesFinishesEntailment)] = await TIMEFinishesFinishesEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.FinishesMeetsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.FinishesMeetsEntailment)] = await TIMEFinishesMeetsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.FinishesMeetsEntailment)] = await TIMEFinishesMeetsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.FinishesMetByEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.FinishesMetByEntailment)] = await TIMEFinishesMetByEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.FinishesMetByEntailment)] = await TIMEFinishesMetByEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.FinishesStartsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.FinishesStartsEntailment)] = await TIMEFinishesStartsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.FinishesStartsEntailment)] = await TIMEFinishesStartsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.MeetsBeforeEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.MeetsBeforeEntailment)] = await TIMEMeetsBeforeEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.MeetsBeforeEntailment)] = await TIMEMeetsBeforeEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.MeetsContainsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.MeetsContainsEntailment)] = await TIMEMeetsContainsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.MeetsContainsEntailment)] = await TIMEMeetsContainsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.MeetsFinishedByEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.MeetsFinishedByEntailment)] = await TIMEMeetsFinishedByEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.MeetsFinishedByEntailment)] = await TIMEMeetsFinishedByEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.MeetsMeetsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.MeetsMeetsEntailment)] = await TIMEMeetsMeetsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.MeetsMeetsEntailment)] = await TIMEMeetsMeetsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.MeetsOverlapsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.MeetsOverlapsEntailment)] = await TIMEMeetsOverlapsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.MeetsOverlapsEntailment)] = await TIMEMeetsOverlapsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.MeetsStartedByEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.MeetsStartedByEntailment)] = await TIMEMeetsStartedByEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.MeetsStartedByEntailment)] = await TIMEMeetsStartedByEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.MetByAfterEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.MetByAfterEntailment)] = await TIMEMetByAfterEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.MetByAfterEntailment)] = await TIMEMetByAfterEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.MetByContainsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.MetByContainsEntailment)] = await TIMEMetByContainsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.MetByContainsEntailment)] = await TIMEMetByContainsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.MetByFinishedByEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.MetByFinishedByEntailment)] = await TIMEMetByFinishedByEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.MetByFinishedByEntailment)] = await TIMEMetByFinishedByEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.MetByFinishesEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.MetByFinishesEntailment)] = await TIMEMetByFinishesEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.MetByFinishesEntailment)] = await TIMEMetByFinishesEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.MetByMetByEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.MetByMetByEntailment)] = await TIMEMetByMetByEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.MetByMetByEntailment)] = await TIMEMetByMetByEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.MetByOverlappedByEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.MetByOverlappedByEntailment)] = await TIMEMetByOverlappedByEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.MetByOverlappedByEntailment)] = await TIMEMetByOverlappedByEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.MetByStartedByEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.MetByStartedByEntailment)] = await TIMEMetByStartedByEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.MetByStartedByEntailment)] = await TIMEMetByStartedByEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.OverlappedByAfterEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.OverlappedByAfterEntailment)] = await TIMEOverlappedByAfterEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.OverlappedByAfterEntailment)] = await TIMEOverlappedByAfterEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.OverlappedByFinishesEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.OverlappedByFinishesEntailment)] = await TIMEOverlappedByFinishesEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.OverlappedByFinishesEntailment)] = await TIMEOverlappedByFinishesEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.OverlappedByMetByEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.OverlappedByMetByEntailment)] = await TIMEOverlappedByMetByEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.OverlappedByMetByEntailment)] = await TIMEOverlappedByMetByEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.OverlapsBeforeEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.OverlapsBeforeEntailment)] = await TIMEOverlapsBeforeEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.OverlapsBeforeEntailment)] = await TIMEOverlapsBeforeEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.OverlapsMeetsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.OverlapsMeetsEntailment)] = await TIMEOverlapsMeetsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.OverlapsMeetsEntailment)] = await TIMEOverlapsMeetsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.OverlapsStartsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.OverlapsStartsEntailment)] = await TIMEOverlapsStartsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.OverlapsStartsEntailment)] = await TIMEOverlapsStartsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.StartedByAfterEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.StartedByAfterEntailment)] = await TIMEStartedByAfterEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.StartedByAfterEntailment)] = await TIMEStartedByAfterEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.StartedByContainsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.StartedByContainsEntailment)] = await TIMEStartedByContainsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.StartedByContainsEntailment)] = await TIMEStartedByContainsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.StartedByFinishedByEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.StartedByFinishedByEntailment)] = await TIMEStartedByFinishedByEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.StartedByFinishedByEntailment)] = await TIMEStartedByFinishedByEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.StartedByFinishesEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.StartedByFinishesEntailment)] = await TIMEStartedByFinishesEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.StartedByFinishesEntailment)] = await TIMEStartedByFinishesEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.StartedByMetByEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.StartedByMetByEntailment)] = await TIMEStartedByMetByEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.StartedByMetByEntailment)] = await TIMEStartedByMetByEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.StartedByOverlappedByEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.StartedByOverlappedByEntailment)] = await TIMEStartedByOverlappedByEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.StartedByOverlappedByEntailment)] = await TIMEStartedByOverlappedByEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.StartedByStartedByEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.StartedByStartedByEntailment)] = await TIMEStartedByStartedByEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.StartedByStartedByEntailment)] = await TIMEStartedByStartedByEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.StartsAfterEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.StartsAfterEntailment)] = await TIMEStartsAfterEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.StartsAfterEntailment)] = await TIMEStartsAfterEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.StartsBeforeEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.StartsBeforeEntailment)] = await TIMEStartsBeforeEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.StartsBeforeEntailment)] = await TIMEStartsBeforeEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.StartsDuringEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.StartsDuringEntailment)] = await TIMEStartsDuringEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.StartsDuringEntailment)] = await TIMEStartsDuringEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.StartsFinishesEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.StartsFinishesEntailment)] = await TIMEStartsFinishesEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.StartsFinishesEntailment)] = await TIMEStartsFinishesEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.StartsMeetsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.StartsMeetsEntailment)] = await TIMEStartsMeetsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.StartsMeetsEntailment)] = await TIMEStartsMeetsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.StartsMetByEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.StartsMetByEntailment)] = await TIMEStartsMetByEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.StartsMetByEntailment)] = await TIMEStartsMetByEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                         case TIMEEnums.TIMEReasonerRules.StartsStartsEntailment:
-                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.StartsStartsEntailment)] = await TIMEStartsStartsEntailmentRule.ExecuteRuleAsync(ontology);
+                            inferenceRegistry[nameof(TIMEEnums.TIMEReasonerRules.StartsStartsEntailment)] = await TIMEStartsStartsEntailmentRule.ExecuteRuleAsync(knowledgeContext);
                             break;
                     }
 
-                    OWLEvents.RaiseInfo($"Completed OWL-TIME rule {rule} => {inferenceRegistry[rule.ToString()].Count} candidate inferences");
+                    OWLEvents.RaiseInfo($"Completed OWL-TIME rule {rule} => {inferenceRegistry[rule.ToString()].Count} new inferences");
                 });
 
-                //Deduplicate inferences by analyzing explicit knowledge
-                await Task.WhenAll(dtPropAsnAxiomsTask, opPropAsnAxiomsTask);
-                foreach (KeyValuePair<string, List<OWLInference>> inferenceRegistryEntry in inferenceRegistry.Where(ir => ir.Value?.Count > 0))
-                {
-                    inferenceRegistryEntry.Value.RemoveAll(inf =>
-                    {
-                        string infXML = inf.Axiom.GetXML();
-                        return dtPropAsnAxiomsTask.Result.Contains(infXML)
-                               || opPropAsnAxiomsTask.Result.Contains(infXML);
-                    });
-                }
-
-                //Collect inferences
+                //Collect inferences: each rule gives only what the ontology does not assert yet, but more rules may reach the same pair
                 IEnumerable<OWLInference> emptyInferenceSet = Enumerable.Empty<OWLInference>();
                 inferences.AddRange(inferenceRegistry.SelectMany(ir => ir.Value ?? emptyInferenceSet).Distinct());
 
@@ -417,16 +405,9 @@ namespace OWLSharp.Extensions.TIME
                      && inferences.Count > 0)
                 {
                     OWLEvents.RaiseInfo("Merging OWL-TIME inferences...");
-                    foreach (IGrouping<Type, OWLInference> inferenceGroupType in inferences.GroupBy(inf => inf.Axiom.GetType()))
-                    {
-                        switch (inferenceGroupType.Key.BaseType?.Name)
-                        {
-                            case nameof(OWLAssertionAxiom):
-                                ontology.AssertionAxioms.AddRange(inferenceGroupType.Select(g => (OWLAssertionAxiom)g.Axiom));
-                                ontology.AssertionAxioms = OWLAxiomHelper.RemoveDuplicates(ontology.AssertionAxioms);
-                                break;
-                        }
-                    }
+
+                    //The temporal relations entailed are new to the ontology and distinct: they enter as assertions the next round reads
+                    ontology.AssertionAxioms.AddRange(inferences.Select(inf => (OWLAssertionAxiom)inf.Axiom));
                     reasonerOptions.CurrentIteration = 1;
                     inferences.AddRange(await ApplyToOntologyAsync(ontology, reasonerOptions));
                 }

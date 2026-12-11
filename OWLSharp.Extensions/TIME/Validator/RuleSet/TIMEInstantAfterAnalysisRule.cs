@@ -25,15 +25,15 @@ namespace OWLSharp.Extensions.TIME
         internal const string rulesugg1 = "There should not be OWL-TIME instants having a clash in temporal relations (time:after VS time:after)";
         internal const string rulesugg2 = "There should not be OWL-TIME instants having a clash in temporal relations (time:after VS time:before)";
 
-        internal static Task<List<OWLIssue>> ExecuteRuleAsync(OWLOntology ontology)
+        internal static Task<List<OWLIssue>> ExecuteRuleAsync(OWLKnowledgeContext knowledgeContext)
         {
             List<OWLIssue> issues = new List<OWLIssue>();
 
-            issues.AddRange(TIMEValidatorHelper.CheckRelationClash(ontology, rulename, rulesugg1,
+            issues.AddRange(TIMEValidatorHelper.CheckRelationClash(knowledgeContext, rulename, rulesugg1,
                 RDFVocabulary.TIME.AFTER, RDFVocabulary.TIME.AFTER, true,
                 "instants", "time:after VS time:after"));
 
-            issues.AddRange(TIMEValidatorHelper.CheckRelationClash(ontology, rulename, rulesugg2,
+            issues.AddRange(TIMEValidatorHelper.CheckRelationClash(knowledgeContext, rulename, rulesugg2,
                 RDFVocabulary.TIME.AFTER, RDFVocabulary.TIME.BEFORE, false,
                 "instants", "time:after VS time:before"));
 
