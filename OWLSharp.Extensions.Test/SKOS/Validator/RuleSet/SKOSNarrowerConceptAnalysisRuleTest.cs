@@ -26,7 +26,7 @@ public class SKOSNarrowerConceptAnalysisRuleTest
 {
     #region Tests
     [TestMethod]
-    public async Task ShouldAnalyzeNarrowerConceptAndViolateRule1A()
+    public async Task ShouldAnalyzeNarrowerConceptAndWarnOnRule1A()
     {
         OWLOntology ontology = new OWLOntology
         {
@@ -80,18 +80,18 @@ public class SKOSNarrowerConceptAnalysisRuleTest
                     new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
             ]
         };
-        List<OWLIssue> issues = await SKOSNarrowerConceptAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await SKOSNarrowerConceptAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(issues);
         Assert.HasCount(1, issues);
-        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Error, issues[0].Severity);
+        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Warning, issues[0].Severity);
         Assert.IsTrue(string.Equals(issues[0].RuleName, SKOSNarrowerConceptAnalysisRule.rulename));
         Assert.IsTrue(string.Equals(issues[0].Description, SKOSNarrowerConceptAnalysisRule.rulesugg1A));
         Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptA' and 'ex:ConceptB' should be adjusted to not clash on hierarchical relations (skos:narrower VS skos:broader)"));
     }
 
     [TestMethod]
-    public async Task ShouldAnalyzeNarrowerConceptAndViolateRule1B()
+    public async Task ShouldAnalyzeNarrowerConceptAndWarnOnRule1B()
     {
         OWLOntology ontology = new OWLOntology
         {
@@ -145,11 +145,11 @@ public class SKOSNarrowerConceptAnalysisRuleTest
                     new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
             ]
         };
-        List<OWLIssue> issues = await SKOSNarrowerConceptAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await SKOSNarrowerConceptAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(issues);
         Assert.HasCount(1, issues);
-        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Error, issues[0].Severity);
+        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Warning, issues[0].Severity);
         Assert.IsTrue(string.Equals(issues[0].RuleName, SKOSNarrowerConceptAnalysisRule.rulename));
         Assert.IsTrue(string.Equals(issues[0].Description, SKOSNarrowerConceptAnalysisRule.rulesugg1B));
         Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptA' and 'ex:ConceptB' should be adjusted to not clash on hierarchical relations (skos:narrowerTransitive VS skos:broaderTransitive)"));
@@ -210,7 +210,7 @@ public class SKOSNarrowerConceptAnalysisRuleTest
                     new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
             ]
         };
-        List<OWLIssue> issues = await SKOSNarrowerConceptAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await SKOSNarrowerConceptAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(issues);
         Assert.HasCount(1, issues);
@@ -275,7 +275,7 @@ public class SKOSNarrowerConceptAnalysisRuleTest
                     new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
             ]
         };
-        List<OWLIssue> issues = await SKOSNarrowerConceptAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await SKOSNarrowerConceptAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(issues);
         Assert.HasCount(1, issues);
@@ -286,7 +286,7 @@ public class SKOSNarrowerConceptAnalysisRuleTest
     }
 
     [TestMethod]
-    public async Task ShouldAnalyzeNarrowerConceptAndViolateRule3A()
+    public async Task ShouldAnalyzeNarrowerConceptAndWarnOnRule3A()
     {
         OWLOntology ontology = new OWLOntology
         {
@@ -340,11 +340,11 @@ public class SKOSNarrowerConceptAnalysisRuleTest
                     new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
             ]
         };
-        List<OWLIssue> issues = await SKOSNarrowerConceptAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await SKOSNarrowerConceptAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(issues);
         Assert.HasCount(1, issues);
-        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Error, issues[0].Severity);
+        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Warning, issues[0].Severity);
         Assert.IsTrue(string.Equals(issues[0].RuleName, SKOSNarrowerConceptAnalysisRule.rulename));
         Assert.IsTrue(string.Equals(issues[0].Description, SKOSNarrowerConceptAnalysisRule.rulesugg3A));
         Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptA' and 'ex:ConceptB' should be adjusted to not clash on hierarchical/mapping relations (skos:narrower VS skos:broadMatch)"));
@@ -379,14 +379,14 @@ public class SKOSNarrowerConceptAnalysisRuleTest
                     new OWLNamedIndividual(new RDFResource("ex:ConceptB"))) //no clash: skos:narrowMatch is a sub-property of skos:narrower
             ]
         };
-        List<OWLIssue> issues = await SKOSNarrowerConceptAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await SKOSNarrowerConceptAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(issues);
         Assert.IsEmpty(issues);
     }
 
     [TestMethod]
-    public async Task ShouldAnalyzeNarrowerConceptAndViolateRule3B()
+    public async Task ShouldAnalyzeNarrowerConceptAndWarnOnRule3B()
     {
         OWLOntology ontology = new OWLOntology
         {
@@ -440,18 +440,18 @@ public class SKOSNarrowerConceptAnalysisRuleTest
                     new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
             ]
         };
-        List<OWLIssue> issues = await SKOSNarrowerConceptAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await SKOSNarrowerConceptAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(issues);
         Assert.HasCount(1, issues);
-        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Error, issues[0].Severity);
+        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Warning, issues[0].Severity);
         Assert.IsTrue(string.Equals(issues[0].RuleName, SKOSNarrowerConceptAnalysisRule.rulename));
         Assert.IsTrue(string.Equals(issues[0].Description, SKOSNarrowerConceptAnalysisRule.rulesugg3B));
         Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptA' and 'ex:ConceptB' should be adjusted to not clash on hierarchical/mapping relations (skos:narrowerTransitive VS skos:broadMatch)"));
     }
 
     [TestMethod]
-    public async Task ShouldAnalyzeNarrowerConceptAndViolateRule4A()
+    public async Task ShouldAnalyzeNarrowerConceptAndWarnOnRule4A()
     {
         OWLOntology ontology = new OWLOntology
         {
@@ -505,18 +505,18 @@ public class SKOSNarrowerConceptAnalysisRuleTest
                     new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
             ]
         };
-        List<OWLIssue> issues = await SKOSNarrowerConceptAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await SKOSNarrowerConceptAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(issues);
         Assert.HasCount(1, issues);
-        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Error, issues[0].Severity);
+        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Warning, issues[0].Severity);
         Assert.IsTrue(string.Equals(issues[0].RuleName, SKOSNarrowerConceptAnalysisRule.rulename));
         Assert.IsTrue(string.Equals(issues[0].Description, SKOSNarrowerConceptAnalysisRule.rulesugg4A));
         Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptA' and 'ex:ConceptB' should be adjusted to not clash on hierarchical/mapping relations (skos:narrower VS skos:closeMatch)"));
     }
 
     [TestMethod]
-    public async Task ShouldAnalyzeNarrowerConceptAndViolateRule4B()
+    public async Task ShouldAnalyzeNarrowerConceptAndWarnOnRule4B()
     {
         OWLOntology ontology = new OWLOntology
         {
@@ -570,18 +570,18 @@ public class SKOSNarrowerConceptAnalysisRuleTest
                     new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
             ]
         };
-        List<OWLIssue> issues = await SKOSNarrowerConceptAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await SKOSNarrowerConceptAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(issues);
         Assert.HasCount(1, issues);
-        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Error, issues[0].Severity);
+        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Warning, issues[0].Severity);
         Assert.IsTrue(string.Equals(issues[0].RuleName, SKOSNarrowerConceptAnalysisRule.rulename));
         Assert.IsTrue(string.Equals(issues[0].Description, SKOSNarrowerConceptAnalysisRule.rulesugg4B));
         Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptA' and 'ex:ConceptB' should be adjusted to not clash on hierarchical/mapping relations (skos:narrowerTransitive VS skos:closeMatch)"));
     }
 
     [TestMethod]
-    public async Task ShouldAnalyzeNarrowerConceptAndViolateRule5A()
+    public async Task ShouldAnalyzeNarrowerConceptAndWarnOnRule5A()
     {
         OWLOntology ontology = new OWLOntology
         {
@@ -635,18 +635,18 @@ public class SKOSNarrowerConceptAnalysisRuleTest
                     new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
             ]
         };
-        List<OWLIssue> issues = await SKOSNarrowerConceptAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await SKOSNarrowerConceptAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(issues);
         Assert.HasCount(1, issues);
-        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Error, issues[0].Severity);
+        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Warning, issues[0].Severity);
         Assert.IsTrue(string.Equals(issues[0].RuleName, SKOSNarrowerConceptAnalysisRule.rulename));
         Assert.IsTrue(string.Equals(issues[0].Description, SKOSNarrowerConceptAnalysisRule.rulesugg5A));
         Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptA' and 'ex:ConceptB' should be adjusted to not clash on hierarchical/mapping relations (skos:narrower VS skos:exactMatch)"));
     }
 
     [TestMethod]
-    public async Task ShouldAnalyzeNarrowerConceptAndViolateRule5B()
+    public async Task ShouldAnalyzeNarrowerConceptAndWarnOnRule5B()
     {
         OWLOntology ontology = new OWLOntology
         {
@@ -700,11 +700,11 @@ public class SKOSNarrowerConceptAnalysisRuleTest
                     new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
             ]
         };
-        List<OWLIssue> issues = await SKOSNarrowerConceptAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await SKOSNarrowerConceptAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(issues);
         Assert.HasCount(1, issues);
-        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Error, issues[0].Severity);
+        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Warning, issues[0].Severity);
         Assert.IsTrue(string.Equals(issues[0].RuleName, SKOSNarrowerConceptAnalysisRule.rulename));
         Assert.IsTrue(string.Equals(issues[0].Description, SKOSNarrowerConceptAnalysisRule.rulesugg5B));
         Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptA' and 'ex:ConceptB' should be adjusted to not clash on hierarchical/mapping relations (skos:narrowerTransitive VS skos:exactMatch)"));
@@ -765,7 +765,7 @@ public class SKOSNarrowerConceptAnalysisRuleTest
                     new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
             ]
         };
-        List<OWLIssue> issues = await SKOSNarrowerConceptAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await SKOSNarrowerConceptAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(issues);
         Assert.HasCount(1, issues);
@@ -830,7 +830,7 @@ public class SKOSNarrowerConceptAnalysisRuleTest
                     new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
             ]
         };
-        List<OWLIssue> issues = await SKOSNarrowerConceptAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await SKOSNarrowerConceptAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(issues);
         Assert.HasCount(1, issues);

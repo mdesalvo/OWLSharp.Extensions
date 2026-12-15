@@ -80,6 +80,10 @@ namespace OWLSharp.Extensions.SKOS
                 Rules = Rules.Distinct().ToList();
                 Rules.ForEach(rule => issueRegistry.Add(rule.ToString(), null));
 
+                //The rules on relations between concepts share one reading of the assertions, indexed by property: each one looks up
+                //the few relations it compares, while its own reading of the concepts keeps it apart from the rules running beside it
+                OWLKnowledgeContext knowledgeContext = new OWLKnowledgeContext(ontology);
+
                 //Execute validator rules
 #if !NET8_0_OR_GREATER
                 await Rules.ParallelForEachAsync(async (rule, _) =>
@@ -104,22 +108,22 @@ namespace OWLSharp.Extensions.SKOS
                             issueRegistry[SKOSNotationAnalysisRule.rulename] = await SKOSNotationAnalysisRule.ExecuteRuleAsync(ontology);
                             break;
                         case SKOSEnums.SKOSValidatorRules.BroaderConceptAnalysis:
-                            issueRegistry[SKOSBroaderConceptAnalysisRule.rulename] = await SKOSBroaderConceptAnalysisRule.ExecuteRuleAsync(ontology);
+                            issueRegistry[SKOSBroaderConceptAnalysisRule.rulename] = await SKOSBroaderConceptAnalysisRule.ExecuteRuleAsync(knowledgeContext.ForRule());
                             break;
                         case SKOSEnums.SKOSValidatorRules.NarrowerConceptAnalysis:
-                            issueRegistry[SKOSNarrowerConceptAnalysisRule.rulename] = await SKOSNarrowerConceptAnalysisRule.ExecuteRuleAsync(ontology);
+                            issueRegistry[SKOSNarrowerConceptAnalysisRule.rulename] = await SKOSNarrowerConceptAnalysisRule.ExecuteRuleAsync(knowledgeContext.ForRule());
                             break;
                         case SKOSEnums.SKOSValidatorRules.CloseOrExactMatchConceptAnalysis:
-                            issueRegistry[SKOSCloseOrExactMatchConceptAnalysisRule.rulename] = await SKOSCloseOrExactMatchConceptAnalysisRule.ExecuteRuleAsync(ontology);
+                            issueRegistry[SKOSCloseOrExactMatchConceptAnalysisRule.rulename] = await SKOSCloseOrExactMatchConceptAnalysisRule.ExecuteRuleAsync(knowledgeContext.ForRule());
                             break;
                         case SKOSEnums.SKOSValidatorRules.RelatedConceptAnalysis:
-                            issueRegistry[SKOSRelatedConceptAnalysisRule.rulename] = await SKOSRelatedConceptAnalysisRule.ExecuteRuleAsync(ontology);
+                            issueRegistry[SKOSRelatedConceptAnalysisRule.rulename] = await SKOSRelatedConceptAnalysisRule.ExecuteRuleAsync(knowledgeContext.ForRule());
                             break;
                         case SKOSEnums.SKOSValidatorRules.LiteralFormAnalysis:
                             issueRegistry[SKOSXLLiteralFormAnalysisRule.rulename] = await SKOSXLLiteralFormAnalysisRule.ExecuteRuleAsync(ontology);
                             break;
                         case SKOSEnums.SKOSValidatorRules.HierarchyCycleAnalysis:
-                            issueRegistry[SKOSHierarchyCycleAnalysisRule.rulename] = await SKOSHierarchyCycleAnalysisRule.ExecuteRuleAsync(ontology);
+                            issueRegistry[SKOSHierarchyCycleAnalysisRule.rulename] = await SKOSHierarchyCycleAnalysisRule.ExecuteRuleAsync(knowledgeContext.ForRule());
                             break;
                     }
 

@@ -83,11 +83,11 @@ public class SKOSNotationAnalysisRuleTest
 
         Assert.IsNotNull(issues);
         Assert.HasCount(2, issues);
-        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Error, issues[0].Severity);
+        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Warning, issues[0].Severity);
         Assert.IsTrue(string.Equals(issues[0].RuleName, SKOSNotationAnalysisRule.rulename));
         Assert.IsTrue(string.Equals(issues[0].Description, SKOSNotationAnalysisRule.rulesugg));
         Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptA' and 'ex:ConceptB' should be adjusted to not clash on skos:Notation values"));
-        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Error, issues[1].Severity);
+        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Warning, issues[1].Severity);
         Assert.IsTrue(string.Equals(issues[1].RuleName, SKOSNotationAnalysisRule.rulename));
         Assert.IsTrue(string.Equals(issues[1].Description, SKOSNotationAnalysisRule.rulesugg));
         Assert.IsTrue(string.Equals(issues[1].Suggestion, "SKOS concepts 'ex:ConceptB' and 'ex:ConceptA' should be adjusted to not clash on skos:Notation values"));

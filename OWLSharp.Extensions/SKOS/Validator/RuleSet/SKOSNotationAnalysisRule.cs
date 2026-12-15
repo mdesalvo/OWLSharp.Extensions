@@ -85,9 +85,10 @@ namespace OWLSharp.Extensions.SKOS
                     }
                 });
             violations.AddRange(await notationRule.ApplyToOntologyAsync(ontology));
+            //SKOS gives unique notations in a scheme as a convention (section 6.5.3), not as an integrity condition: a shared notation is a warning
             violations.ForEach(violation => issues.Add(
                 new OWLIssue(
-                    OWLEnums.OWLIssueSeverity.Error,
+                    OWLEnums.OWLIssueSeverity.Warning,
                     rulename,
                     rulesugg,
                     $"SKOS concepts '{((OWLObjectPropertyAssertion)violation.Axiom).SourceIndividualExpression.GetIRI()}' and '{((OWLObjectPropertyAssertion)violation.Axiom).TargetIndividualExpression.GetIRI()}' should be adjusted to not clash on skos:Notation values"

@@ -12,15 +12,16 @@
 */
 
 using OWLSharp.Ontology;
-using OWLSharp.Reasoner;
 using OWLSharp.Validator;
 using RDFSharp.Model;
-using RDFSharp.Query;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
 namespace OWLSharp.Extensions.SKOS
 {
+    /// <summary>
+    /// Detects SKOS concepts mapped as close or exact matches and linked by a relation that contradicts the match.
+    /// </summary>
     internal static class SKOSCloseOrExactMatchConceptAnalysisRule
     {
         internal static readonly string rulename = nameof(SKOSEnums.SKOSValidatorRules.CloseOrExactMatchConceptAnalysis);
@@ -28,225 +29,41 @@ namespace OWLSharp.Extensions.SKOS
         internal const string rulesugg1B = "There should not be SKOS concepts having a clash in mapping VS associative relations (skos:closeMatch VS skos:relatedMatch)";
         internal const string rulesugg2A = "There should not be SKOS concepts having a clash in mapping VS associative relations (skos:exactMatch VS skos:related)";
         internal const string rulesugg2B = "There should not be SKOS concepts having a clash in mapping VS associative relations (skos:exactMatch VS skos:relatedMatch)";
-        internal const string rulesugg3A = "There should not be SKOS concepts having a clash in mapping relations (skos:exactMatch VS skos:broadMatch)";
-        internal const string rulesugg3B = "There should not be SKOS concepts having a clash in mapping relations (skos:exactMatch VS skos:narrowMatch)";
+        internal const string rulesugg3 = "There should not be SKOS concepts having a clash in mapping relations (skos:exactMatch VS skos:broadMatch)";
 
-        internal static async Task<List<OWLIssue>> ExecuteRuleAsync(OWLOntology ontology)
+        internal static Task<List<OWLIssue>> ExecuteRuleAsync(OWLKnowledgeContext knowledgeContext)
         {
+            //The clashes of the close and exact matches, one issue per pair of concepts
             List<OWLIssue> issues = new List<OWLIssue>();
-            List<OWLInference> violations = new List<OWLInference>();
+
+            //skos:closeMatch and skos:exactMatch are symmetric and skos:exactMatch is followed to the end of its chain;
+            //every relation is read with its inverse, so a clash with skos:narrowMatch is the one with skos:broadMatch
+
+            //skos:exactMatch is disjoint with skos:broadMatch and skos:relatedMatch (S46): errors. A close match beside an associative
+            //link (also an exact match beside skos:related) is allowed by SKOS though it rarely reflects the intent of a vocabulary: a warning
 
             //skos:closeMatch VS skos:related
-            SWRLRule clash1ARule = new SWRLRule(
-                new RDFPlainLiteral(nameof(SKOSCloseOrExactMatchConceptAnalysisRule)),
-                new RDFPlainLiteral("This rule checks for skos:Concept instances clashing on their mapping VS associative relations (skos:closeMatch VS skos:related)"),
-                new SWRLAntecedent
-                {
-                    Atoms = new List<SWRLAtom>
-                    {
-                        new SWRLClassAtom(
-                            RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
-                            new SWRLVariableArgument(new RDFVariable("?C1"))),
-                        new SWRLClassAtom(
-                            RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
-                            new SWRLVariableArgument(new RDFVariable("?C2"))),
-                        new SWRLObjectPropertyAtom(
-                            RDFVocabulary.SKOS.CLOSE_MATCH.ToEntity<OWLObjectProperty>(),
-                            new SWRLVariableArgument(new RDFVariable("?C1")),
-                            new SWRLVariableArgument(new RDFVariable("?C2"))),
-                        new SWRLObjectPropertyAtom(
-                            RDFVocabulary.SKOS.RELATED.ToEntity<OWLObjectProperty>(),
-                            new SWRLVariableArgument(new RDFVariable("?C1")),
-                            new SWRLVariableArgument(new RDFVariable("?C2")))
-                    },
-                    BuiltIns = new List<SWRLBuiltIn>
-                    {
-                        SWRLBuiltIn.NotEqual(
-                            new SWRLVariableArgument(new RDFVariable("?C1")),
-                            new SWRLVariableArgument(new RDFVariable("?C2")))
-                    }
-                },
-                new SWRLConsequent
-                {
-                    Atoms = new List<SWRLAtom>
-                    {
-                        new SWRLObjectPropertyAtom(
-                            new OWLObjectProperty(SKOSValidator.ViolationIRI),
-                            new SWRLVariableArgument(new RDFVariable("?C1")),
-                            new SWRLVariableArgument(new RDFVariable("?C2")))
-                    }
-                });
-            violations.AddRange(await clash1ARule.ApplyToOntologyAsync(ontology));
-            violations.ForEach(violation => issues.Add(
-                new OWLIssue(
-                    OWLEnums.OWLIssueSeverity.Error,
-                    rulename,
-                    rulesugg1A,
-                    $"SKOS concepts '{((OWLObjectPropertyAssertion)violation.Axiom).SourceIndividualExpression.GetIRI()}' and '{((OWLObjectPropertyAssertion)violation.Axiom).TargetIndividualExpression.GetIRI()}' should be adjusted to not clash on mapping/associative relations (skos:closeMatch VS skos:related)"
-                )));
-            violations.Clear();
+            issues.AddRange(SKOSValidatorHelper.CheckRelationClash(knowledgeContext, rulename, rulesugg1A, OWLEnums.OWLIssueSeverity.Warning,
+                RDFVocabulary.SKOS.CLOSE_MATCH, RDFVocabulary.SKOS.RELATED, false, "mapping/associative relations (skos:closeMatch VS skos:related)"));
 
             //skos:closeMatch VS skos:relatedMatch
-            SWRLRule clash1BRule = new SWRLRule(
-                new RDFPlainLiteral(nameof(SKOSCloseOrExactMatchConceptAnalysisRule)),
-                new RDFPlainLiteral("This rule checks for skos:Concept instances clashing on their mapping VS associative relations (skos:closeMatch VS skos:relatedMatch)"),
-                new SWRLAntecedent
-                {
-                    Atoms = new List<SWRLAtom>
-                    {
-                        new SWRLClassAtom(
-                            RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
-                            new SWRLVariableArgument(new RDFVariable("?C1"))),
-                        new SWRLClassAtom(
-                            RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
-                            new SWRLVariableArgument(new RDFVariable("?C2"))),
-                        new SWRLObjectPropertyAtom(
-                            RDFVocabulary.SKOS.CLOSE_MATCH.ToEntity<OWLObjectProperty>(),
-                            new SWRLVariableArgument(new RDFVariable("?C1")),
-                            new SWRLVariableArgument(new RDFVariable("?C2"))),
-                        new SWRLObjectPropertyAtom(
-                            new OWLObjectProperty(RDFVocabulary.SKOS.RELATED_MATCH),
-                            new SWRLVariableArgument(new RDFVariable("?C1")),
-                            new SWRLVariableArgument(new RDFVariable("?C2")))
-                    },
-                    BuiltIns = new List<SWRLBuiltIn>
-                    {
-                        SWRLBuiltIn.NotEqual(
-                            new SWRLVariableArgument(new RDFVariable("?C1")),
-                            new SWRLVariableArgument(new RDFVariable("?C2")))
-                    }
-                },
-                new SWRLConsequent
-                {
-                    Atoms = new List<SWRLAtom>
-                    {
-                        new SWRLObjectPropertyAtom(
-                            new OWLObjectProperty(SKOSValidator.ViolationIRI),
-                            new SWRLVariableArgument(new RDFVariable("?C1")),
-                            new SWRLVariableArgument(new RDFVariable("?C2")))
-                    }
-                });
-            violations.AddRange(await clash1BRule.ApplyToOntologyAsync(ontology));
-            violations.ForEach(violation => issues.Add(
-                new OWLIssue(
-                    OWLEnums.OWLIssueSeverity.Error,
-                    rulename,
-                    rulesugg1B,
-                    $"SKOS concepts '{((OWLObjectPropertyAssertion)violation.Axiom).SourceIndividualExpression.GetIRI()}' and '{((OWLObjectPropertyAssertion)violation.Axiom).TargetIndividualExpression.GetIRI()}' should be adjusted to not clash on mapping/associative relations (skos:closeMatch VS skos:relatedMatch)"
-                )));
-            violations.Clear();
+            issues.AddRange(SKOSValidatorHelper.CheckRelationClash(knowledgeContext, rulename, rulesugg1B, OWLEnums.OWLIssueSeverity.Warning,
+                RDFVocabulary.SKOS.CLOSE_MATCH, RDFVocabulary.SKOS.RELATED_MATCH, false, "mapping/associative relations (skos:closeMatch VS skos:relatedMatch)"));
 
             //skos:exactMatch VS skos:related
-            SWRLRule clash2ARule = new SWRLRule(
-                new RDFPlainLiteral(nameof(SKOSCloseOrExactMatchConceptAnalysisRule)),
-                new RDFPlainLiteral("This rule checks for skos:Concept instances clashing on their mapping VS associative relations (skos:exactMatch VS skos:related)"),
-                new SWRLAntecedent
-                {
-                    Atoms = new List<SWRLAtom>
-                    {
-                        new SWRLClassAtom(
-                            RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
-                            new SWRLVariableArgument(new RDFVariable("?C1"))),
-                        new SWRLClassAtom(
-                            RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
-                            new SWRLVariableArgument(new RDFVariable("?C2"))),
-                        new SWRLObjectPropertyAtom(
-                            RDFVocabulary.SKOS.EXACT_MATCH.ToEntity<OWLObjectProperty>(),
-                            new SWRLVariableArgument(new RDFVariable("?C1")),
-                            new SWRLVariableArgument(new RDFVariable("?C2"))),
-                        new SWRLObjectPropertyAtom(
-                            RDFVocabulary.SKOS.RELATED.ToEntity<OWLObjectProperty>(),
-                            new SWRLVariableArgument(new RDFVariable("?C1")),
-                            new SWRLVariableArgument(new RDFVariable("?C2")))
-                    },
-                    BuiltIns = new List<SWRLBuiltIn>
-                    {
-                        SWRLBuiltIn.NotEqual(
-                            new SWRLVariableArgument(new RDFVariable("?C1")),
-                            new SWRLVariableArgument(new RDFVariable("?C2")))
-                    }
-                },
-                new SWRLConsequent
-                {
-                    Atoms = new List<SWRLAtom>
-                    {
-                        new SWRLObjectPropertyAtom(
-                            new OWLObjectProperty(SKOSValidator.ViolationIRI),
-                            new SWRLVariableArgument(new RDFVariable("?C1")),
-                            new SWRLVariableArgument(new RDFVariable("?C2")))
-                    }
-                });
-            violations.AddRange(await clash2ARule.ApplyToOntologyAsync(ontology));
-            violations.ForEach(violation => issues.Add(
-                new OWLIssue(
-                    OWLEnums.OWLIssueSeverity.Error,
-                    rulename,
-                    rulesugg2A,
-                    $"SKOS concepts '{((OWLObjectPropertyAssertion)violation.Axiom).SourceIndividualExpression.GetIRI()}' and '{((OWLObjectPropertyAssertion)violation.Axiom).TargetIndividualExpression.GetIRI()}' should be adjusted to not clash on mapping/associative relations (skos:exactMatch VS skos:related)"
-                )));
-            violations.Clear();
+            issues.AddRange(SKOSValidatorHelper.CheckRelationClash(knowledgeContext, rulename, rulesugg2A, OWLEnums.OWLIssueSeverity.Warning,
+                RDFVocabulary.SKOS.EXACT_MATCH, RDFVocabulary.SKOS.RELATED, false, "mapping/associative relations (skos:exactMatch VS skos:related)"));
 
-            //skos:exactMatch VS skos:relatedMatch
-            SWRLRule clash2BRule = new SWRLRule(
-                new RDFPlainLiteral(nameof(SKOSCloseOrExactMatchConceptAnalysisRule)),
-                new RDFPlainLiteral("This rule checks for skos:Concept instances clashing on their mapping VS associative relations (skos:exactMatch VS skos:relatedMatch)"),
-                new SWRLAntecedent
-                {
-                    Atoms = new List<SWRLAtom>
-                    {
-                        new SWRLClassAtom(
-                            RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
-                            new SWRLVariableArgument(new RDFVariable("?C1"))),
-                        new SWRLClassAtom(
-                            RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
-                            new SWRLVariableArgument(new RDFVariable("?C2"))),
-                        new SWRLObjectPropertyAtom(
-                            RDFVocabulary.SKOS.EXACT_MATCH.ToEntity<OWLObjectProperty>(),
-                            new SWRLVariableArgument(new RDFVariable("?C1")),
-                            new SWRLVariableArgument(new RDFVariable("?C2"))),
-                        new SWRLObjectPropertyAtom(
-                            new OWLObjectProperty(RDFVocabulary.SKOS.RELATED_MATCH),
-                            new SWRLVariableArgument(new RDFVariable("?C1")),
-                            new SWRLVariableArgument(new RDFVariable("?C2")))
-                    },
-                    BuiltIns = new List<SWRLBuiltIn>
-                    {
-                        SWRLBuiltIn.NotEqual(
-                            new SWRLVariableArgument(new RDFVariable("?C1")),
-                            new SWRLVariableArgument(new RDFVariable("?C2")))
-                    }
-                },
-                new SWRLConsequent
-                {
-                    Atoms = new List<SWRLAtom>
-                    {
-                        new SWRLObjectPropertyAtom(
-                            new OWLObjectProperty(SKOSValidator.ViolationIRI),
-                            new SWRLVariableArgument(new RDFVariable("?C1")),
-                            new SWRLVariableArgument(new RDFVariable("?C2")))
-                    }
-                });
-            violations.AddRange(await clash2BRule.ApplyToOntologyAsync(ontology));
-            violations.ForEach(violation => issues.Add(
-                new OWLIssue(
-                    OWLEnums.OWLIssueSeverity.Error,
-                    rulename,
-                    rulesugg2B,
-                    $"SKOS concepts '{((OWLObjectPropertyAssertion)violation.Axiom).SourceIndividualExpression.GetIRI()}' and '{((OWLObjectPropertyAssertion)violation.Axiom).TargetIndividualExpression.GetIRI()}' should be adjusted to not clash on mapping/associative relations (skos:exactMatch VS skos:relatedMatch)"
-                )));
-            violations.Clear();
+            //skos:exactMatch VS skos:relatedMatch (S46)
+            issues.AddRange(SKOSValidatorHelper.CheckRelationClash(knowledgeContext, rulename, rulesugg2B, OWLEnums.OWLIssueSeverity.Error,
+                RDFVocabulary.SKOS.EXACT_MATCH, RDFVocabulary.SKOS.RELATED_MATCH, false, "mapping/associative relations (skos:exactMatch VS skos:relatedMatch)"));
 
             //skos:exactMatch VS skos:broadMatch (S46)
-            await SKOSHelper.CheckConceptRelationClashAsync(ontology, rulename,
-                RDFVocabulary.SKOS.EXACT_MATCH, RDFVocabulary.SKOS.BROAD_MATCH, rulesugg3A,
-                "mapping relations (skos:exactMatch VS skos:broadMatch)", issues);
+            issues.AddRange(SKOSValidatorHelper.CheckRelationClash(knowledgeContext, rulename, rulesugg3, OWLEnums.OWLIssueSeverity.Error,
+                RDFVocabulary.SKOS.EXACT_MATCH, RDFVocabulary.SKOS.BROAD_MATCH, false, "mapping relations (skos:exactMatch VS skos:broadMatch)"));
 
-            //skos:exactMatch VS skos:narrowMatch (S46)
-            await SKOSHelper.CheckConceptRelationClashAsync(ontology, rulename,
-                RDFVocabulary.SKOS.EXACT_MATCH, RDFVocabulary.SKOS.NARROW_MATCH, rulesugg3B,
-                "mapping relations (skos:exactMatch VS skos:narrowMatch)", issues);
-
-            return issues;
+            //The clashes go to the validator, which reports them under this rule
+            return Task.FromResult(issues);
         }
     }
 }

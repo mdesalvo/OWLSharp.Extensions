@@ -26,7 +26,7 @@ public class SKOSHierarchyCycleAnalysisRuleTest
 {
     #region Tests
     [TestMethod]
-    public async Task ShouldAnalyzeHierarchyCycleAndViolateRule1A()
+    public async Task ShouldAnalyzeHierarchyCycleAndWarnOnRule1A()
     {
         OWLOntology ontology = new OWLOntology
         {
@@ -67,17 +67,17 @@ public class SKOSHierarchyCycleAnalysisRuleTest
                     new OWLNamedIndividual(new RDFResource("ex:ConceptA"))) //cycle
             ]
         };
-        List<OWLIssue> issues = await SKOSHierarchyCycleAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await SKOSHierarchyCycleAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(issues);
         Assert.IsTrue(issues.Count >= 1);
-        Assert.IsTrue(issues.Exists(i => i.Severity == OWLEnums.OWLIssueSeverity.Error
+        Assert.IsTrue(issues.Exists(i => i.Severity == OWLEnums.OWLIssueSeverity.Warning
             && string.Equals(i.RuleName, SKOSHierarchyCycleAnalysisRule.rulename)
             && string.Equals(i.Description, SKOSHierarchyCycleAnalysisRule.rulesugg1A)));
     }
 
     [TestMethod]
-    public async Task ShouldAnalyzeHierarchyCycleAndViolateRule1B()
+    public async Task ShouldAnalyzeHierarchyCycleAndWarnOnRule1B()
     {
         OWLOntology ontology = new OWLOntology
         {
@@ -118,17 +118,17 @@ public class SKOSHierarchyCycleAnalysisRuleTest
                     new OWLNamedIndividual(new RDFResource("ex:ConceptA"))) //cycle
             ]
         };
-        List<OWLIssue> issues = await SKOSHierarchyCycleAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await SKOSHierarchyCycleAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(issues);
         Assert.IsTrue(issues.Count >= 1);
-        Assert.IsTrue(issues.Exists(i => i.Severity == OWLEnums.OWLIssueSeverity.Error
+        Assert.IsTrue(issues.Exists(i => i.Severity == OWLEnums.OWLIssueSeverity.Warning
             && string.Equals(i.RuleName, SKOSHierarchyCycleAnalysisRule.rulename)
             && string.Equals(i.Description, SKOSHierarchyCycleAnalysisRule.rulesugg1B)));
     }
 
     [TestMethod]
-    public async Task ShouldAnalyzeHierarchyCycleAndViolateRule2A()
+    public async Task ShouldAnalyzeHierarchyCycleAndWarnOnRule1AThroughNarrower()
     {
         OWLOntology ontology = new OWLOntology
         {
@@ -169,13 +169,13 @@ public class SKOSHierarchyCycleAnalysisRuleTest
                     new OWLNamedIndividual(new RDFResource("ex:ConceptA"))) //cycle
             ]
         };
-        List<OWLIssue> issues = await SKOSHierarchyCycleAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await SKOSHierarchyCycleAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(issues);
         Assert.IsTrue(issues.Count >= 1);
-        Assert.IsTrue(issues.Exists(i => i.Severity == OWLEnums.OWLIssueSeverity.Error
+        Assert.IsTrue(issues.Exists(i => i.Severity == OWLEnums.OWLIssueSeverity.Warning
             && string.Equals(i.RuleName, SKOSHierarchyCycleAnalysisRule.rulename)
-            && string.Equals(i.Description, SKOSHierarchyCycleAnalysisRule.rulesugg2A)));
+            && string.Equals(i.Description, SKOSHierarchyCycleAnalysisRule.rulesugg1A)));
     }
 
     [TestMethod]
@@ -224,7 +224,7 @@ public class SKOSHierarchyCycleAnalysisRuleTest
                     new OWLNamedIndividual(new RDFResource("ex:ConceptC"))) //no cycle
             ]
         };
-        List<OWLIssue> issues = await SKOSHierarchyCycleAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await SKOSHierarchyCycleAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(issues);
         Assert.IsEmpty(issues);

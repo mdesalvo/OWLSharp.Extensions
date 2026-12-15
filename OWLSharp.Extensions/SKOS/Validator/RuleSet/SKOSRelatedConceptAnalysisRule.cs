@@ -19,87 +19,67 @@ using System.Threading.Tasks;
 
 namespace OWLSharp.Extensions.SKOS
 {
+    /// <summary>
+    /// Detects SKOS concepts linked by an associative relation and by a hierarchical or mapping relation that contradicts it.
+    /// </summary>
     internal static class SKOSRelatedConceptAnalysisRule
     {
         internal static readonly string rulename = nameof(SKOSEnums.SKOSValidatorRules.RelatedConceptAnalysis);
         internal const string rulesugg1A = "There should not be SKOS concepts having a clash in associative VS hierarchical relations (skos:related VS skos:broader)";
         internal const string rulesugg1B = "There should not be SKOS concepts having a clash in associative VS hierarchical relations (skos:relatedMatch VS skos:broader)";
-        internal const string rulesugg2A = "There should not be SKOS concepts having a clash in associative VS hierarchical relations (skos:related VS skos:narrower)";
-        internal const string rulesugg2B = "There should not be SKOS concepts having a clash in associative VS hierarchical relations (skos:relatedMatch VS skos:narrower)";
-        internal const string rulesugg3A = "There should not be SKOS concepts having a clash in associative VS mapping relations (skos:related VS skos:broadMatch)";
-        internal const string rulesugg3B = "There should not be SKOS concepts having a clash in associative VS mapping relations (skos:relatedMatch VS skos:broadMatch)";
-        internal const string rulesugg4A = "There should not be SKOS concepts having a clash in associative VS mapping relations (skos:related VS skos:narrowMatch)";
-        internal const string rulesugg4B = "There should not be SKOS concepts having a clash in associative VS mapping relations (skos:relatedMatch VS skos:narrowMatch)";
-        internal const string rulesugg5A = "There should not be SKOS concepts having a clash in associative VS mapping relations (skos:related VS skos:closeMatch)";
-        internal const string rulesugg5B = "There should not be SKOS concepts having a clash in associative VS mapping relations (skos:relatedMatch VS skos:closeMatch)";
-        internal const string rulesugg6A = "There should not be SKOS concepts having a clash in associative VS mapping relations (skos:related VS skos:exactMatch)";
-        internal const string rulesugg6B = "There should not be SKOS concepts having a clash in associative VS mapping relations (skos:relatedMatch VS skos:exactMatch)";
+        internal const string rulesugg2A = "There should not be SKOS concepts having a clash in associative VS mapping relations (skos:related VS skos:broadMatch)";
+        internal const string rulesugg2B = "There should not be SKOS concepts having a clash in associative VS mapping relations (skos:relatedMatch VS skos:broadMatch)";
+        internal const string rulesugg3A = "There should not be SKOS concepts having a clash in associative VS mapping relations (skos:related VS skos:closeMatch)";
+        internal const string rulesugg3B = "There should not be SKOS concepts having a clash in associative VS mapping relations (skos:relatedMatch VS skos:closeMatch)";
+        internal const string rulesugg4A = "There should not be SKOS concepts having a clash in associative VS mapping relations (skos:related VS skos:exactMatch)";
+        internal const string rulesugg4B = "There should not be SKOS concepts having a clash in associative VS mapping relations (skos:relatedMatch VS skos:exactMatch)";
 
-        internal static async Task<List<OWLIssue>> ExecuteRuleAsync(OWLOntology ontology)
+        internal static Task<List<OWLIssue>> ExecuteRuleAsync(OWLKnowledgeContext knowledgeContext)
         {
+            //The clashes of the associative relations, one issue per pair of concepts
             List<OWLIssue> issues = new List<OWLIssue>();
 
+            //skos:related and skos:relatedMatch are symmetric and every relation is read with its inverse: a clash with skos:narrower
+            //is the clash with skos:broader read from the other concept, as a clash with skos:narrowMatch is the one with skos:broadMatch
+
+            //An associative link beside a hierarchical one breaks S27 (skos:broadMatch is under skos:broader), as skos:relatedMatch
+            //beside skos:exactMatch breaks S46: errors. An associative link beside a close match (also skos:related beside an exact
+            //match) is allowed by SKOS though it rarely reflects the intent of a vocabulary: a warning
+
             //skos:related VS skos:broader
-            await SKOSHelper.CheckConceptRelationClashAsync(ontology, rulename,
-                RDFVocabulary.SKOS.RELATED, RDFVocabulary.SKOS.BROADER, rulesugg1A,
-                "associative VS hierarchical relations (skos:related VS skos:broader)", issues);
+            issues.AddRange(SKOSValidatorHelper.CheckRelationClash(knowledgeContext, rulename, rulesugg1A, OWLEnums.OWLIssueSeverity.Error,
+                RDFVocabulary.SKOS.RELATED, RDFVocabulary.SKOS.BROADER, false, "associative VS hierarchical relations (skos:related VS skos:broader)"));
 
             //skos:relatedMatch VS skos:broader
-            await SKOSHelper.CheckConceptRelationClashAsync(ontology, rulename,
-                RDFVocabulary.SKOS.RELATED_MATCH, RDFVocabulary.SKOS.BROADER, rulesugg1B,
-                "associative VS hierarchical relations (skos:relatedMatch VS skos:broader)", issues);
-
-            //skos:related VS skos:narrower
-            await SKOSHelper.CheckConceptRelationClashAsync(ontology, rulename,
-                RDFVocabulary.SKOS.RELATED, RDFVocabulary.SKOS.NARROWER, rulesugg2A,
-                "associative VS hierarchical relations (skos:related VS skos:narrower)", issues);
-
-            //skos:relatedMatch VS skos:narrower
-            await SKOSHelper.CheckConceptRelationClashAsync(ontology, rulename,
-                RDFVocabulary.SKOS.RELATED_MATCH, RDFVocabulary.SKOS.NARROWER, rulesugg2B,
-                "associative VS mapping relations (skos:relatedMatch VS skos:narrower)", issues);
+            issues.AddRange(SKOSValidatorHelper.CheckRelationClash(knowledgeContext, rulename, rulesugg1B, OWLEnums.OWLIssueSeverity.Error,
+                RDFVocabulary.SKOS.RELATED_MATCH, RDFVocabulary.SKOS.BROADER, false, "associative VS hierarchical relations (skos:relatedMatch VS skos:broader)"));
 
             //skos:related VS skos:broadMatch
-            await SKOSHelper.CheckConceptRelationClashAsync(ontology, rulename,
-                RDFVocabulary.SKOS.RELATED, RDFVocabulary.SKOS.BROAD_MATCH, rulesugg3A,
-                "associative VS mapping relations (skos:related VS skos:broadMatch)", issues);
+            issues.AddRange(SKOSValidatorHelper.CheckRelationClash(knowledgeContext, rulename, rulesugg2A, OWLEnums.OWLIssueSeverity.Error,
+                RDFVocabulary.SKOS.RELATED, RDFVocabulary.SKOS.BROAD_MATCH, false, "associative VS mapping relations (skos:related VS skos:broadMatch)"));
 
             //skos:relatedMatch VS skos:broadMatch
-            await SKOSHelper.CheckConceptRelationClashAsync(ontology, rulename,
-                RDFVocabulary.SKOS.RELATED_MATCH, RDFVocabulary.SKOS.BROAD_MATCH, rulesugg3B,
-                "associative VS mapping relations (skos:relatedMatch VS skos:broadMatch)", issues);
-
-            //skos:related VS skos:narrowMatch
-            await SKOSHelper.CheckConceptRelationClashAsync(ontology, rulename,
-                RDFVocabulary.SKOS.RELATED, RDFVocabulary.SKOS.NARROW_MATCH, rulesugg4A,
-                "associative VS mapping relations (skos:related VS skos:narrowMatch)", issues);
-
-            //skos:relatedMatch VS skos:narrowMatch
-            await SKOSHelper.CheckConceptRelationClashAsync(ontology, rulename,
-                RDFVocabulary.SKOS.RELATED_MATCH, RDFVocabulary.SKOS.NARROW_MATCH, rulesugg4B,
-                "associative VS mapping relations (skos:relatedMatch VS skos:narrowMatch)", issues);
+            issues.AddRange(SKOSValidatorHelper.CheckRelationClash(knowledgeContext, rulename, rulesugg2B, OWLEnums.OWLIssueSeverity.Error,
+                RDFVocabulary.SKOS.RELATED_MATCH, RDFVocabulary.SKOS.BROAD_MATCH, false, "associative VS mapping relations (skos:relatedMatch VS skos:broadMatch)"));
 
             //skos:related VS skos:closeMatch
-            await SKOSHelper.CheckConceptRelationClashAsync(ontology, rulename,
-                RDFVocabulary.SKOS.RELATED, RDFVocabulary.SKOS.CLOSE_MATCH, rulesugg5A,
-                "associative VS mapping relations (skos:related VS skos:closeMatch)", issues);
+            issues.AddRange(SKOSValidatorHelper.CheckRelationClash(knowledgeContext, rulename, rulesugg3A, OWLEnums.OWLIssueSeverity.Warning,
+                RDFVocabulary.SKOS.RELATED, RDFVocabulary.SKOS.CLOSE_MATCH, false, "associative VS mapping relations (skos:related VS skos:closeMatch)"));
 
             //skos:relatedMatch VS skos:closeMatch
-            await SKOSHelper.CheckConceptRelationClashAsync(ontology, rulename,
-                RDFVocabulary.SKOS.RELATED_MATCH, RDFVocabulary.SKOS.CLOSE_MATCH, rulesugg5B,
-                "associative VS mapping relations (skos:relatedMatch VS skos:closeMatch)", issues);
+            issues.AddRange(SKOSValidatorHelper.CheckRelationClash(knowledgeContext, rulename, rulesugg3B, OWLEnums.OWLIssueSeverity.Warning,
+                RDFVocabulary.SKOS.RELATED_MATCH, RDFVocabulary.SKOS.CLOSE_MATCH, false, "associative VS mapping relations (skos:relatedMatch VS skos:closeMatch)"));
 
             //skos:related VS skos:exactMatch
-            await SKOSHelper.CheckConceptRelationClashAsync(ontology, rulename,
-                RDFVocabulary.SKOS.RELATED, RDFVocabulary.SKOS.EXACT_MATCH, rulesugg6A,
-                "associative VS mapping relations (skos:related VS skos:exactMatch)", issues);
+            issues.AddRange(SKOSValidatorHelper.CheckRelationClash(knowledgeContext, rulename, rulesugg4A, OWLEnums.OWLIssueSeverity.Warning,
+                RDFVocabulary.SKOS.RELATED, RDFVocabulary.SKOS.EXACT_MATCH, false, "associative VS mapping relations (skos:related VS skos:exactMatch)"));
 
             //skos:relatedMatch VS skos:exactMatch
-            await SKOSHelper.CheckConceptRelationClashAsync(ontology, rulename,
-                RDFVocabulary.SKOS.RELATED_MATCH, RDFVocabulary.SKOS.EXACT_MATCH, rulesugg6B,
-                "associative VS mapping relations (skos:relatedMatch VS skos:exactMatch)", issues);
+            issues.AddRange(SKOSValidatorHelper.CheckRelationClash(knowledgeContext, rulename, rulesugg4B, OWLEnums.OWLIssueSeverity.Error,
+                RDFVocabulary.SKOS.RELATED_MATCH, RDFVocabulary.SKOS.EXACT_MATCH, false, "associative VS mapping relations (skos:relatedMatch VS skos:exactMatch)"));
 
-            return issues;
+            //The clashes go to the validator, which reports them under this rule
+            return Task.FromResult(issues);
         }
     }
 }

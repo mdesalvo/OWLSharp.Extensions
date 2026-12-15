@@ -26,7 +26,7 @@ public class SKOSCloseOrExactMatchConceptAnalysisRuleTest
 {
     #region Tests
     [TestMethod]
-    public async Task ShouldAnalyzeCloseOrExactMatchConceptAndViolateRule1A()
+    public async Task ShouldAnalyzeCloseOrExactMatchConceptAndWarnOnRule1A()
     {
         OWLOntology ontology = new OWLOntology
         {
@@ -80,18 +80,18 @@ public class SKOSCloseOrExactMatchConceptAnalysisRuleTest
                     new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
             ]
         };
-        List<OWLIssue> issues = await SKOSCloseOrExactMatchConceptAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await SKOSCloseOrExactMatchConceptAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(issues);
         Assert.HasCount(1, issues);
-        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Error, issues[0].Severity);
+        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Warning, issues[0].Severity);
         Assert.IsTrue(string.Equals(issues[0].RuleName, SKOSCloseOrExactMatchConceptAnalysisRule.rulename));
         Assert.IsTrue(string.Equals(issues[0].Description, SKOSCloseOrExactMatchConceptAnalysisRule.rulesugg1A));
         Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptA' and 'ex:ConceptB' should be adjusted to not clash on mapping/associative relations (skos:closeMatch VS skos:related)"));
     }
 
     [TestMethod]
-    public async Task ShouldAnalyzeCloseOrExactMatchConceptAndViolateRule1B()
+    public async Task ShouldAnalyzeCloseOrExactMatchConceptAndWarnOnRule1B()
     {
         OWLOntology ontology = new OWLOntology
         {
@@ -145,18 +145,18 @@ public class SKOSCloseOrExactMatchConceptAnalysisRuleTest
                     new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
             ]
         };
-        List<OWLIssue> issues = await SKOSCloseOrExactMatchConceptAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await SKOSCloseOrExactMatchConceptAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(issues);
         Assert.HasCount(1, issues);
-        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Error, issues[0].Severity);
+        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Warning, issues[0].Severity);
         Assert.IsTrue(string.Equals(issues[0].RuleName, SKOSCloseOrExactMatchConceptAnalysisRule.rulename));
         Assert.IsTrue(string.Equals(issues[0].Description, SKOSCloseOrExactMatchConceptAnalysisRule.rulesugg1B));
         Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptA' and 'ex:ConceptB' should be adjusted to not clash on mapping/associative relations (skos:closeMatch VS skos:relatedMatch)"));
     }
 
     [TestMethod]
-    public async Task ShouldAnalyzeCloseOrExactMatchConceptAndViolateRule2A()
+    public async Task ShouldAnalyzeCloseOrExactMatchConceptAndWarnOnRule2A()
     {
         OWLOntology ontology = new OWLOntology
         {
@@ -210,11 +210,11 @@ public class SKOSCloseOrExactMatchConceptAnalysisRuleTest
                     new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
             ]
         };
-        List<OWLIssue> issues = await SKOSCloseOrExactMatchConceptAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await SKOSCloseOrExactMatchConceptAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(issues);
         Assert.HasCount(1, issues);
-        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Error, issues[0].Severity);
+        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Warning, issues[0].Severity);
         Assert.IsTrue(string.Equals(issues[0].RuleName, SKOSCloseOrExactMatchConceptAnalysisRule.rulename));
         Assert.IsTrue(string.Equals(issues[0].Description, SKOSCloseOrExactMatchConceptAnalysisRule.rulesugg2A));
         Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptA' and 'ex:ConceptB' should be adjusted to not clash on mapping/associative relations (skos:exactMatch VS skos:related)"));
@@ -275,7 +275,7 @@ public class SKOSCloseOrExactMatchConceptAnalysisRuleTest
                     new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
             ]
         };
-        List<OWLIssue> issues = await SKOSCloseOrExactMatchConceptAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await SKOSCloseOrExactMatchConceptAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(issues);
         Assert.HasCount(1, issues);
@@ -286,7 +286,7 @@ public class SKOSCloseOrExactMatchConceptAnalysisRuleTest
     }
 
     [TestMethod]
-    public async Task ShouldAnalyzeCloseOrExactMatchConceptAndViolateRule3A()
+    public async Task ShouldAnalyzeCloseOrExactMatchConceptAndViolateRule3()
     {
         OWLOntology ontology = new OWLOntology
         {
@@ -340,18 +340,18 @@ public class SKOSCloseOrExactMatchConceptAnalysisRuleTest
                     new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
             ]
         };
-        List<OWLIssue> issues = await SKOSCloseOrExactMatchConceptAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await SKOSCloseOrExactMatchConceptAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(issues);
         Assert.HasCount(1, issues);
         Assert.AreEqual(OWLEnums.OWLIssueSeverity.Error, issues[0].Severity);
         Assert.IsTrue(string.Equals(issues[0].RuleName, SKOSCloseOrExactMatchConceptAnalysisRule.rulename));
-        Assert.IsTrue(string.Equals(issues[0].Description, SKOSCloseOrExactMatchConceptAnalysisRule.rulesugg3A));
+        Assert.IsTrue(string.Equals(issues[0].Description, SKOSCloseOrExactMatchConceptAnalysisRule.rulesugg3));
         Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptA' and 'ex:ConceptB' should be adjusted to not clash on mapping relations (skos:exactMatch VS skos:broadMatch)"));
     }
 
     [TestMethod]
-    public async Task ShouldAnalyzeCloseOrExactMatchConceptAndViolateRule3B()
+    public async Task ShouldAnalyzeCloseOrExactMatchConceptAndViolateRule3ThroughNarrowMatch()
     {
         OWLOntology ontology = new OWLOntology
         {
@@ -405,14 +405,14 @@ public class SKOSCloseOrExactMatchConceptAnalysisRuleTest
                     new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
             ]
         };
-        List<OWLIssue> issues = await SKOSCloseOrExactMatchConceptAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await SKOSCloseOrExactMatchConceptAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(issues);
         Assert.HasCount(1, issues);
         Assert.AreEqual(OWLEnums.OWLIssueSeverity.Error, issues[0].Severity);
         Assert.IsTrue(string.Equals(issues[0].RuleName, SKOSCloseOrExactMatchConceptAnalysisRule.rulename));
-        Assert.IsTrue(string.Equals(issues[0].Description, SKOSCloseOrExactMatchConceptAnalysisRule.rulesugg3B));
-        Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptA' and 'ex:ConceptB' should be adjusted to not clash on mapping relations (skos:exactMatch VS skos:narrowMatch)"));
+        Assert.IsTrue(string.Equals(issues[0].Description, SKOSCloseOrExactMatchConceptAnalysisRule.rulesugg3));
+        Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptB' and 'ex:ConceptA' should be adjusted to not clash on mapping relations (skos:exactMatch VS skos:broadMatch)"));
     }
     #endregion
 }

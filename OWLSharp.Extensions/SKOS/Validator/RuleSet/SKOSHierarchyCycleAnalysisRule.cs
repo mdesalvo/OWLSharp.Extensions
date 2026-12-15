@@ -27,34 +27,32 @@ namespace OWLSharp.Extensions.SKOS
         internal static readonly string rulename = nameof(SKOSEnums.SKOSValidatorRules.HierarchyCycleAnalysis);
         internal const string rulesugg1A = "There should not be SKOS concepts having a cycle in hierarchical relations (skos:broader)";
         internal const string rulesugg1B = "There should not be SKOS concepts having a cycle in hierarchical relations (skos:broaderTransitive)";
-        internal const string rulesugg2A = "There should not be SKOS concepts having a cycle in hierarchical relations (skos:narrower)";
-        internal const string rulesugg2B = "There should not be SKOS concepts having a cycle in hierarchical relations (skos:narrowerTransitive)";
+        internal const string rulesugg2 = "There should not be SKOS concepts having a cycle in hierarchical mapping relations (skos:broadMatch)";
 
-        internal static async Task<List<OWLIssue>> ExecuteRuleAsync(OWLOntology ontology)
+        internal static Task<List<OWLIssue>> ExecuteRuleAsync(OWLKnowledgeContext knowledgeContext)
         {
+            //The cycles of the hierarchy, one issue per pair of concepts
             List<OWLIssue> issues = new List<OWLIssue>();
 
+            //Each relation is read with its inverse: a cycle written with skos:narrower (even mixed with skos:broader) is the cycle
+            //of skos:broader, so each check pairs the relation with itself read backwards
+
+            //SKOS does not forbid a loop in the hierarchy (section 8.6.8), though it rarely reflects the intent of a vocabulary: a warning
+
             //skos:broader cycle (A broader B AND B broader A)
-            await SKOSHelper.CheckConceptRelationClashAsync(ontology, rulename,
-                RDFVocabulary.SKOS.BROADER, RDFVocabulary.SKOS.BROADER, rulesugg1A,
-                "hierarchical cycle (skos:broader)", issues, invertSecondProperty: true);
+            issues.AddRange(SKOSValidatorHelper.CheckRelationClash(knowledgeContext, rulename, rulesugg1A, OWLEnums.OWLIssueSeverity.Warning,
+                RDFVocabulary.SKOS.BROADER, RDFVocabulary.SKOS.BROADER, true, "hierarchical cycle (skos:broader)"));
 
-            //skos:broaderTransitive cycle
-            await SKOSHelper.CheckConceptRelationClashAsync(ontology, rulename,
-                RDFVocabulary.SKOS.BROADER_TRANSITIVE, RDFVocabulary.SKOS.BROADER_TRANSITIVE, rulesugg1B,
-                "hierarchical cycle (skos:broaderTransitive)", issues, invertSecondProperty: true);
+            //skos:broaderTransitive cycle, of any length: the relation is followed to the end
+            issues.AddRange(SKOSValidatorHelper.CheckRelationClash(knowledgeContext, rulename, rulesugg1B, OWLEnums.OWLIssueSeverity.Warning,
+                RDFVocabulary.SKOS.BROADER_TRANSITIVE, RDFVocabulary.SKOS.BROADER_TRANSITIVE, true, "hierarchical cycle (skos:broaderTransitive)"));
 
-            //skos:narrower cycle (A narrower B AND B narrower A)
-            await SKOSHelper.CheckConceptRelationClashAsync(ontology, rulename,
-                RDFVocabulary.SKOS.NARROWER, RDFVocabulary.SKOS.NARROWER, rulesugg2A,
-                "hierarchical cycle (skos:narrower)", issues, invertSecondProperty: true);
+            //skos:broadMatch cycle (A broadMatch B AND B broadMatch A; also A broadMatch B AND A narrowMatch B)
+            issues.AddRange(SKOSValidatorHelper.CheckRelationClash(knowledgeContext, rulename, rulesugg2, OWLEnums.OWLIssueSeverity.Warning,
+                RDFVocabulary.SKOS.BROAD_MATCH, RDFVocabulary.SKOS.BROAD_MATCH, true, "hierarchical mapping cycle (skos:broadMatch)"));
 
-            //skos:narrowerTransitive cycle
-            await SKOSHelper.CheckConceptRelationClashAsync(ontology, rulename,
-                RDFVocabulary.SKOS.NARROWER_TRANSITIVE, RDFVocabulary.SKOS.NARROWER_TRANSITIVE, rulesugg2B,
-                "hierarchical cycle (skos:narrowerTransitive)", issues, invertSecondProperty: true);
-
-            return issues;
+            //The cycles go to the validator, which reports them under this rule
+            return Task.FromResult(issues);
         }
     }
 }

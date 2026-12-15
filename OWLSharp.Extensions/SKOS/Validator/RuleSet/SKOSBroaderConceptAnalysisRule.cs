@@ -19,6 +19,9 @@ using System.Threading.Tasks;
 
 namespace OWLSharp.Extensions.SKOS
 {
+    /// <summary>
+    /// Detects SKOS concepts linked by a broader relation and by a relation that contradicts it.
+    /// </summary>
     internal static class SKOSBroaderConceptAnalysisRule
     {
         internal static readonly string rulename = nameof(SKOSEnums.SKOSValidatorRules.BroaderConceptAnalysis);
@@ -35,71 +38,66 @@ namespace OWLSharp.Extensions.SKOS
         internal const string rulesugg6A = "There should not be SKOS concepts having a clash in hierarchical VS mapping relations (skos:broader VS skos:relatedMatch)";
         internal const string rulesugg6B = "There should not be SKOS concepts having a clash in hierarchical VS mapping relations (skos:broaderTransitive VS skos:relatedMatch)";
 
-        internal static async Task<List<OWLIssue>> ExecuteRuleAsync(OWLOntology ontology)
+        internal static Task<List<OWLIssue>> ExecuteRuleAsync(OWLKnowledgeContext knowledgeContext)
         {
+            //The clashes of skos:broader and skos:broaderTransitive, one issue per pair of concepts
             List<OWLIssue> issues = new List<OWLIssue>();
 
+            //Every relation is read with its inverse and its symmetry, so each clash is found whichever way its links are asserted
+            //A concept broader than one it is related to breaks S27 (skos:related is disjoint with skos:broaderTransitive, which
+            //holds skos:broader; skos:relatedMatch is under skos:related): an error. A loop (also a hierarchy beside a close or exact
+            //match) is allowed by SKOS (section 8.6.8 on loops) though it rarely reflects the intent of a vocabulary: a warning
+
             //skos:broader VS skos:narrower
-            await SKOSHelper.CheckConceptRelationClashAsync(ontology, rulename,
-                RDFVocabulary.SKOS.BROADER, RDFVocabulary.SKOS.NARROWER, rulesugg1A,
-                "hierarchical relations (skos:broader VS skos:narrower)", issues);
+            issues.AddRange(SKOSValidatorHelper.CheckRelationClash(knowledgeContext, rulename, rulesugg1A, OWLEnums.OWLIssueSeverity.Warning,
+                RDFVocabulary.SKOS.BROADER, RDFVocabulary.SKOS.NARROWER, false, "hierarchical relations (skos:broader VS skos:narrower)"));
 
             //skos:broaderTransitive VS skos:narrowerTransitive
-            await SKOSHelper.CheckConceptRelationClashAsync(ontology, rulename,
-                RDFVocabulary.SKOS.BROADER_TRANSITIVE, RDFVocabulary.SKOS.NARROWER_TRANSITIVE, rulesugg1B,
-                "hierarchical relations (skos:broaderTransitive VS skos:narrowerTransitive)", issues);
+            issues.AddRange(SKOSValidatorHelper.CheckRelationClash(knowledgeContext, rulename, rulesugg1B, OWLEnums.OWLIssueSeverity.Warning,
+                RDFVocabulary.SKOS.BROADER_TRANSITIVE, RDFVocabulary.SKOS.NARROWER_TRANSITIVE, false, "hierarchical relations (skos:broaderTransitive VS skos:narrowerTransitive)"));
 
             //skos:broader VS skos:related
-            await SKOSHelper.CheckConceptRelationClashAsync(ontology, rulename,
-                RDFVocabulary.SKOS.BROADER, RDFVocabulary.SKOS.RELATED, rulesugg2A,
-                "hierarchical/associative relations (skos:broader VS skos:related)", issues);
+            issues.AddRange(SKOSValidatorHelper.CheckRelationClash(knowledgeContext, rulename, rulesugg2A, OWLEnums.OWLIssueSeverity.Error,
+                RDFVocabulary.SKOS.BROADER, RDFVocabulary.SKOS.RELATED, false, "hierarchical/associative relations (skos:broader VS skos:related)"));
 
             //skos:broaderTransitive VS skos:related
-            await SKOSHelper.CheckConceptRelationClashAsync(ontology, rulename,
-                RDFVocabulary.SKOS.BROADER_TRANSITIVE, RDFVocabulary.SKOS.RELATED, rulesugg2B,
-                "hierarchical/associative relations (skos:broaderTransitive VS skos:related)", issues);
+            issues.AddRange(SKOSValidatorHelper.CheckRelationClash(knowledgeContext, rulename, rulesugg2B, OWLEnums.OWLIssueSeverity.Error,
+                RDFVocabulary.SKOS.BROADER_TRANSITIVE, RDFVocabulary.SKOS.RELATED, false, "hierarchical/associative relations (skos:broaderTransitive VS skos:related)"));
 
             //skos:broader VS skos:narrowMatch
-            await SKOSHelper.CheckConceptRelationClashAsync(ontology, rulename,
-                RDFVocabulary.SKOS.BROADER, RDFVocabulary.SKOS.NARROW_MATCH, rulesugg3A,
-                "hierarchical/mapping relations (skos:broader VS skos:narrowMatch)", issues);
+            issues.AddRange(SKOSValidatorHelper.CheckRelationClash(knowledgeContext, rulename, rulesugg3A, OWLEnums.OWLIssueSeverity.Warning,
+                RDFVocabulary.SKOS.BROADER, RDFVocabulary.SKOS.NARROW_MATCH, false, "hierarchical/mapping relations (skos:broader VS skos:narrowMatch)"));
 
             //skos:broaderTransitive VS skos:narrowMatch
-            await SKOSHelper.CheckConceptRelationClashAsync(ontology, rulename,
-                RDFVocabulary.SKOS.BROADER_TRANSITIVE, RDFVocabulary.SKOS.NARROW_MATCH, rulesugg3B,
-                "hierarchical/mapping relations (skos:broaderTransitive VS skos:narrowMatch)", issues);
+            issues.AddRange(SKOSValidatorHelper.CheckRelationClash(knowledgeContext, rulename, rulesugg3B, OWLEnums.OWLIssueSeverity.Warning,
+                RDFVocabulary.SKOS.BROADER_TRANSITIVE, RDFVocabulary.SKOS.NARROW_MATCH, false, "hierarchical/mapping relations (skos:broaderTransitive VS skos:narrowMatch)"));
 
             //skos:broader VS skos:closeMatch
-            await SKOSHelper.CheckConceptRelationClashAsync(ontology, rulename,
-                RDFVocabulary.SKOS.BROADER, RDFVocabulary.SKOS.CLOSE_MATCH, rulesugg4A,
-                "hierarchical/mapping relations (skos:broader VS skos:closeMatch)", issues);
+            issues.AddRange(SKOSValidatorHelper.CheckRelationClash(knowledgeContext, rulename, rulesugg4A, OWLEnums.OWLIssueSeverity.Warning,
+                RDFVocabulary.SKOS.BROADER, RDFVocabulary.SKOS.CLOSE_MATCH, false, "hierarchical/mapping relations (skos:broader VS skos:closeMatch)"));
 
             //skos:broaderTransitive VS skos:closeMatch
-            await SKOSHelper.CheckConceptRelationClashAsync(ontology, rulename,
-                RDFVocabulary.SKOS.BROADER_TRANSITIVE, RDFVocabulary.SKOS.CLOSE_MATCH, rulesugg4B,
-                "hierarchical/mapping relations (skos:broaderTransitive VS skos:closeMatch)", issues);
+            issues.AddRange(SKOSValidatorHelper.CheckRelationClash(knowledgeContext, rulename, rulesugg4B, OWLEnums.OWLIssueSeverity.Warning,
+                RDFVocabulary.SKOS.BROADER_TRANSITIVE, RDFVocabulary.SKOS.CLOSE_MATCH, false, "hierarchical/mapping relations (skos:broaderTransitive VS skos:closeMatch)"));
 
             //skos:broader VS skos:exactMatch
-            await SKOSHelper.CheckConceptRelationClashAsync(ontology, rulename,
-                RDFVocabulary.SKOS.BROADER, RDFVocabulary.SKOS.EXACT_MATCH, rulesugg5A,
-                "hierarchical/mapping relations (skos:broader VS skos:exactMatch)", issues);
+            issues.AddRange(SKOSValidatorHelper.CheckRelationClash(knowledgeContext, rulename, rulesugg5A, OWLEnums.OWLIssueSeverity.Warning,
+                RDFVocabulary.SKOS.BROADER, RDFVocabulary.SKOS.EXACT_MATCH, false, "hierarchical/mapping relations (skos:broader VS skos:exactMatch)"));
 
             //skos:broaderTransitive VS skos:exactMatch
-            await SKOSHelper.CheckConceptRelationClashAsync(ontology, rulename,
-                RDFVocabulary.SKOS.BROADER_TRANSITIVE, RDFVocabulary.SKOS.EXACT_MATCH, rulesugg5B,
-                "hierarchical/mapping relations (skos:broaderTransitive VS skos:exactMatch)", issues);
+            issues.AddRange(SKOSValidatorHelper.CheckRelationClash(knowledgeContext, rulename, rulesugg5B, OWLEnums.OWLIssueSeverity.Warning,
+                RDFVocabulary.SKOS.BROADER_TRANSITIVE, RDFVocabulary.SKOS.EXACT_MATCH, false, "hierarchical/mapping relations (skos:broaderTransitive VS skos:exactMatch)"));
 
             //skos:broader VS skos:relatedMatch
-            await SKOSHelper.CheckConceptRelationClashAsync(ontology, rulename,
-                RDFVocabulary.SKOS.BROADER, RDFVocabulary.SKOS.RELATED_MATCH, rulesugg6A,
-                "hierarchical/mapping relations (skos:broader VS skos:relatedMatch)", issues);
+            issues.AddRange(SKOSValidatorHelper.CheckRelationClash(knowledgeContext, rulename, rulesugg6A, OWLEnums.OWLIssueSeverity.Error,
+                RDFVocabulary.SKOS.BROADER, RDFVocabulary.SKOS.RELATED_MATCH, false, "hierarchical/mapping relations (skos:broader VS skos:relatedMatch)"));
 
             //skos:broaderTransitive VS skos:relatedMatch
-            await SKOSHelper.CheckConceptRelationClashAsync(ontology, rulename,
-                RDFVocabulary.SKOS.BROADER_TRANSITIVE, RDFVocabulary.SKOS.RELATED_MATCH, rulesugg6B,
-                "hierarchical/mapping relations (skos:broaderTransitive VS skos:relatedMatch)", issues);
+            issues.AddRange(SKOSValidatorHelper.CheckRelationClash(knowledgeContext, rulename, rulesugg6B, OWLEnums.OWLIssueSeverity.Error,
+                RDFVocabulary.SKOS.BROADER_TRANSITIVE, RDFVocabulary.SKOS.RELATED_MATCH, false, "hierarchical/mapping relations (skos:broaderTransitive VS skos:relatedMatch)"));
 
-            return issues;
+            //The clashes go to the validator, which reports them under this rule
+            return Task.FromResult(issues);
         }
     }
 }

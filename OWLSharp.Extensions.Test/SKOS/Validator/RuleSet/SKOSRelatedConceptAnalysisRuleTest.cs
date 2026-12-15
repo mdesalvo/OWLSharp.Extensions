@@ -80,7 +80,7 @@ public class SKOSRelatedConceptAnalysisRuleTest
                     new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
             ]
         };
-        List<OWLIssue> issues = await SKOSRelatedConceptAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await SKOSRelatedConceptAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(issues);
         Assert.HasCount(1, issues);
@@ -145,7 +145,7 @@ public class SKOSRelatedConceptAnalysisRuleTest
                     new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
             ]
         };
-        List<OWLIssue> issues = await SKOSRelatedConceptAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await SKOSRelatedConceptAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(issues);
         Assert.HasCount(1, issues);
@@ -153,6 +153,136 @@ public class SKOSRelatedConceptAnalysisRuleTest
         Assert.IsTrue(string.Equals(issues[0].RuleName, SKOSRelatedConceptAnalysisRule.rulename));
         Assert.IsTrue(string.Equals(issues[0].Description, SKOSRelatedConceptAnalysisRule.rulesugg1B));
         Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptA' and 'ex:ConceptB' should be adjusted to not clash on associative VS hierarchical relations (skos:relatedMatch VS skos:broader)"));
+    }
+
+    [TestMethod]
+    public async Task ShouldAnalyzeRelatedConceptAndViolateRule1AThroughNarrower()
+    {
+        OWLOntology ontology = new OWLOntology
+        {
+            DeclarationAxioms = [
+                new OWLDeclaration(RDFVocabulary.SKOS.CONCEPT_SCHEME.ToEntity<OWLClass>()),
+                new OWLDeclaration(RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>()),
+                new OWLDeclaration(new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME)),
+                new OWLDeclaration(RDFVocabulary.SKOS.RELATED.ToEntity<OWLObjectProperty>()),
+                new OWLDeclaration(new OWLObjectProperty(RDFVocabulary.SKOS.NARROWER)),
+                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
+                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptA"))),
+                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
+                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
+            ],
+            AssertionAxioms = [
+                new OWLClassAssertion(
+                    RDFVocabulary.SKOS.CONCEPT_SCHEME.ToEntity<OWLClass>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
+                new OWLClassAssertion(
+                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptA"))),
+                new OWLClassAssertion(
+                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
+                new OWLClassAssertion(
+                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptC"))),
+                new OWLObjectPropertyAssertion(
+                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
+                new OWLObjectPropertyAssertion(
+                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptB")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
+                new OWLObjectPropertyAssertion(
+                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptC")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
+                new OWLObjectPropertyAssertion(
+                    RDFVocabulary.SKOS.RELATED.ToEntity<OWLObjectProperty>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
+                new OWLObjectPropertyAssertion(
+                    new OWLObjectProperty(RDFVocabulary.SKOS.NARROWER),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))), //clash
+                new OWLObjectPropertyAssertion(
+                    RDFVocabulary.SKOS.RELATED.ToEntity<OWLObjectProperty>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
+            ]
+        };
+        List<OWLIssue> issues = await SKOSRelatedConceptAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
+
+        Assert.IsNotNull(issues);
+        Assert.HasCount(1, issues);
+        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Error, issues[0].Severity);
+        Assert.IsTrue(string.Equals(issues[0].RuleName, SKOSRelatedConceptAnalysisRule.rulename));
+        Assert.IsTrue(string.Equals(issues[0].Description, SKOSRelatedConceptAnalysisRule.rulesugg1A));
+        Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptB' and 'ex:ConceptA' should be adjusted to not clash on associative VS hierarchical relations (skos:related VS skos:broader)"));
+    }
+
+    [TestMethod]
+    public async Task ShouldAnalyzeRelatedConceptAndViolateRule1BThroughNarrower()
+    {
+        OWLOntology ontology = new OWLOntology
+        {
+            DeclarationAxioms = [
+                new OWLDeclaration(RDFVocabulary.SKOS.CONCEPT_SCHEME.ToEntity<OWLClass>()),
+                new OWLDeclaration(RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>()),
+                new OWLDeclaration(new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME)),
+                new OWLDeclaration(new OWLObjectProperty(RDFVocabulary.SKOS.RELATED_MATCH)),
+                new OWLDeclaration(new OWLObjectProperty(RDFVocabulary.SKOS.NARROWER)),
+                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
+                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptA"))),
+                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
+                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
+            ],
+            AssertionAxioms = [
+                new OWLClassAssertion(
+                    RDFVocabulary.SKOS.CONCEPT_SCHEME.ToEntity<OWLClass>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
+                new OWLClassAssertion(
+                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptA"))),
+                new OWLClassAssertion(
+                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
+                new OWLClassAssertion(
+                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptC"))),
+                new OWLObjectPropertyAssertion(
+                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
+                new OWLObjectPropertyAssertion(
+                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptB")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
+                new OWLObjectPropertyAssertion(
+                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptC")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
+                new OWLObjectPropertyAssertion(
+                    new OWLObjectProperty(RDFVocabulary.SKOS.RELATED_MATCH),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
+                new OWLObjectPropertyAssertion(
+                    new OWLObjectProperty(RDFVocabulary.SKOS.NARROWER),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))), //clash
+                new OWLObjectPropertyAssertion(
+                    new OWLObjectProperty(RDFVocabulary.SKOS.RELATED_MATCH),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
+            ]
+        };
+        List<OWLIssue> issues = await SKOSRelatedConceptAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
+
+        Assert.IsNotNull(issues);
+        Assert.HasCount(1, issues);
+        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Error, issues[0].Severity);
+        Assert.IsTrue(string.Equals(issues[0].RuleName, SKOSRelatedConceptAnalysisRule.rulename));
+        Assert.IsTrue(string.Equals(issues[0].Description, SKOSRelatedConceptAnalysisRule.rulesugg1B));
+        Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptB' and 'ex:ConceptA' should be adjusted to not clash on associative VS hierarchical relations (skos:relatedMatch VS skos:broader)"));
     }
 
     [TestMethod]
@@ -165,7 +295,7 @@ public class SKOSRelatedConceptAnalysisRuleTest
                 new OWLDeclaration(RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>()),
                 new OWLDeclaration(new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME)),
                 new OWLDeclaration(RDFVocabulary.SKOS.RELATED.ToEntity<OWLObjectProperty>()),
-                new OWLDeclaration(new OWLObjectProperty(RDFVocabulary.SKOS.NARROWER)),
+                new OWLDeclaration(RDFVocabulary.SKOS.BROAD_MATCH.ToEntity<OWLObjectProperty>()),
                 new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
                 new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptA"))),
                 new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
@@ -201,7 +331,7 @@ public class SKOSRelatedConceptAnalysisRuleTest
                     new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
                     new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
                 new OWLObjectPropertyAssertion(
-                    new OWLObjectProperty(RDFVocabulary.SKOS.NARROWER),
+                    RDFVocabulary.SKOS.BROAD_MATCH.ToEntity<OWLObjectProperty>(),
                     new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
                     new OWLNamedIndividual(new RDFResource("ex:ConceptB"))), //clash
                 new OWLObjectPropertyAssertion(
@@ -210,14 +340,14 @@ public class SKOSRelatedConceptAnalysisRuleTest
                     new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
             ]
         };
-        List<OWLIssue> issues = await SKOSRelatedConceptAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await SKOSRelatedConceptAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(issues);
         Assert.HasCount(1, issues);
         Assert.AreEqual(OWLEnums.OWLIssueSeverity.Error, issues[0].Severity);
         Assert.IsTrue(string.Equals(issues[0].RuleName, SKOSRelatedConceptAnalysisRule.rulename));
         Assert.IsTrue(string.Equals(issues[0].Description, SKOSRelatedConceptAnalysisRule.rulesugg2A));
-        Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptA' and 'ex:ConceptB' should be adjusted to not clash on associative VS hierarchical relations (skos:related VS skos:narrower)"));
+        Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptA' and 'ex:ConceptB' should be adjusted to not clash on associative VS mapping relations (skos:related VS skos:broadMatch)"));
     }
 
     [TestMethod]
@@ -230,7 +360,7 @@ public class SKOSRelatedConceptAnalysisRuleTest
                 new OWLDeclaration(RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>()),
                 new OWLDeclaration(new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME)),
                 new OWLDeclaration(new OWLObjectProperty(RDFVocabulary.SKOS.RELATED_MATCH)),
-                new OWLDeclaration(new OWLObjectProperty(RDFVocabulary.SKOS.NARROWER)),
+                new OWLDeclaration(RDFVocabulary.SKOS.BROAD_MATCH.ToEntity<OWLObjectProperty>()),
                 new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
                 new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptA"))),
                 new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
@@ -266,7 +396,7 @@ public class SKOSRelatedConceptAnalysisRuleTest
                     new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
                     new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
                 new OWLObjectPropertyAssertion(
-                    new OWLObjectProperty(RDFVocabulary.SKOS.NARROWER),
+                    RDFVocabulary.SKOS.BROAD_MATCH.ToEntity<OWLObjectProperty>(),
                     new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
                     new OWLNamedIndividual(new RDFResource("ex:ConceptB"))), //clash
                 new OWLObjectPropertyAssertion(
@@ -275,148 +405,18 @@ public class SKOSRelatedConceptAnalysisRuleTest
                     new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
             ]
         };
-        List<OWLIssue> issues = await SKOSRelatedConceptAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await SKOSRelatedConceptAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(issues);
         Assert.HasCount(1, issues);
         Assert.AreEqual(OWLEnums.OWLIssueSeverity.Error, issues[0].Severity);
         Assert.IsTrue(string.Equals(issues[0].RuleName, SKOSRelatedConceptAnalysisRule.rulename));
         Assert.IsTrue(string.Equals(issues[0].Description, SKOSRelatedConceptAnalysisRule.rulesugg2B));
-        Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptA' and 'ex:ConceptB' should be adjusted to not clash on associative VS mapping relations (skos:relatedMatch VS skos:narrower)"));
-    }
-
-    [TestMethod]
-    public async Task ShouldAnalyzeRelatedConceptAndViolateRule3A()
-    {
-        OWLOntology ontology = new OWLOntology
-        {
-            DeclarationAxioms = [
-                new OWLDeclaration(RDFVocabulary.SKOS.CONCEPT_SCHEME.ToEntity<OWLClass>()),
-                new OWLDeclaration(RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>()),
-                new OWLDeclaration(new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME)),
-                new OWLDeclaration(RDFVocabulary.SKOS.RELATED.ToEntity<OWLObjectProperty>()),
-                new OWLDeclaration(RDFVocabulary.SKOS.BROAD_MATCH.ToEntity<OWLObjectProperty>()),
-                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
-                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptA"))),
-                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
-                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
-            ],
-            AssertionAxioms = [
-                new OWLClassAssertion(
-                    RDFVocabulary.SKOS.CONCEPT_SCHEME.ToEntity<OWLClass>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
-                new OWLClassAssertion(
-                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptA"))),
-                new OWLClassAssertion(
-                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
-                new OWLClassAssertion(
-                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptC"))),
-                new OWLObjectPropertyAssertion(
-                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
-                new OWLObjectPropertyAssertion(
-                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptB")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
-                new OWLObjectPropertyAssertion(
-                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptC")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
-                new OWLObjectPropertyAssertion(
-                    RDFVocabulary.SKOS.RELATED.ToEntity<OWLObjectProperty>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
-                new OWLObjectPropertyAssertion(
-                    RDFVocabulary.SKOS.BROAD_MATCH.ToEntity<OWLObjectProperty>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))), //clash
-                new OWLObjectPropertyAssertion(
-                    RDFVocabulary.SKOS.RELATED.ToEntity<OWLObjectProperty>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
-            ]
-        };
-        List<OWLIssue> issues = await SKOSRelatedConceptAnalysisRule.ExecuteRuleAsync(ontology);
-
-        Assert.IsNotNull(issues);
-        Assert.HasCount(1, issues);
-        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Error, issues[0].Severity);
-        Assert.IsTrue(string.Equals(issues[0].RuleName, SKOSRelatedConceptAnalysisRule.rulename));
-        Assert.IsTrue(string.Equals(issues[0].Description, SKOSRelatedConceptAnalysisRule.rulesugg3A));
-        Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptA' and 'ex:ConceptB' should be adjusted to not clash on associative VS mapping relations (skos:related VS skos:broadMatch)"));
-    }
-
-    [TestMethod]
-    public async Task ShouldAnalyzeRelatedConceptAndViolateRule3B()
-    {
-        OWLOntology ontology = new OWLOntology
-        {
-            DeclarationAxioms = [
-                new OWLDeclaration(RDFVocabulary.SKOS.CONCEPT_SCHEME.ToEntity<OWLClass>()),
-                new OWLDeclaration(RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>()),
-                new OWLDeclaration(new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME)),
-                new OWLDeclaration(new OWLObjectProperty(RDFVocabulary.SKOS.RELATED_MATCH)),
-                new OWLDeclaration(RDFVocabulary.SKOS.BROAD_MATCH.ToEntity<OWLObjectProperty>()),
-                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
-                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptA"))),
-                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
-                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
-            ],
-            AssertionAxioms = [
-                new OWLClassAssertion(
-                    RDFVocabulary.SKOS.CONCEPT_SCHEME.ToEntity<OWLClass>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
-                new OWLClassAssertion(
-                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptA"))),
-                new OWLClassAssertion(
-                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
-                new OWLClassAssertion(
-                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptC"))),
-                new OWLObjectPropertyAssertion(
-                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
-                new OWLObjectPropertyAssertion(
-                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptB")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
-                new OWLObjectPropertyAssertion(
-                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptC")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
-                new OWLObjectPropertyAssertion(
-                    new OWLObjectProperty(RDFVocabulary.SKOS.RELATED_MATCH),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
-                new OWLObjectPropertyAssertion(
-                    RDFVocabulary.SKOS.BROAD_MATCH.ToEntity<OWLObjectProperty>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))), //clash
-                new OWLObjectPropertyAssertion(
-                    new OWLObjectProperty(RDFVocabulary.SKOS.RELATED_MATCH),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
-            ]
-        };
-        List<OWLIssue> issues = await SKOSRelatedConceptAnalysisRule.ExecuteRuleAsync(ontology);
-
-        Assert.IsNotNull(issues);
-        Assert.HasCount(1, issues);
-        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Error, issues[0].Severity);
-        Assert.IsTrue(string.Equals(issues[0].RuleName, SKOSRelatedConceptAnalysisRule.rulename));
-        Assert.IsTrue(string.Equals(issues[0].Description, SKOSRelatedConceptAnalysisRule.rulesugg3B));
         Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptA' and 'ex:ConceptB' should be adjusted to not clash on associative VS mapping relations (skos:relatedMatch VS skos:broadMatch)"));
     }
 
     [TestMethod]
-    public async Task ShouldAnalyzeRelatedConceptAndViolateRule4A()
+    public async Task ShouldAnalyzeRelatedConceptAndViolateRule2AThroughNarrowMatch()
     {
         OWLOntology ontology = new OWLOntology
         {
@@ -470,14 +470,274 @@ public class SKOSRelatedConceptAnalysisRuleTest
                     new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
             ]
         };
-        List<OWLIssue> issues = await SKOSRelatedConceptAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await SKOSRelatedConceptAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(issues);
         Assert.HasCount(1, issues);
         Assert.AreEqual(OWLEnums.OWLIssueSeverity.Error, issues[0].Severity);
         Assert.IsTrue(string.Equals(issues[0].RuleName, SKOSRelatedConceptAnalysisRule.rulename));
+        Assert.IsTrue(string.Equals(issues[0].Description, SKOSRelatedConceptAnalysisRule.rulesugg2A));
+        Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptB' and 'ex:ConceptA' should be adjusted to not clash on associative VS mapping relations (skos:related VS skos:broadMatch)"));
+    }
+
+    [TestMethod]
+    public async Task ShouldAnalyzeRelatedConceptAndViolateRule2BThroughNarrowMatch()
+    {
+        OWLOntology ontology = new OWLOntology
+        {
+            DeclarationAxioms = [
+                new OWLDeclaration(RDFVocabulary.SKOS.CONCEPT_SCHEME.ToEntity<OWLClass>()),
+                new OWLDeclaration(RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>()),
+                new OWLDeclaration(new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME)),
+                new OWLDeclaration(new OWLObjectProperty(RDFVocabulary.SKOS.RELATED_MATCH)),
+                new OWLDeclaration(RDFVocabulary.SKOS.NARROW_MATCH.ToEntity<OWLObjectProperty>()),
+                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
+                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptA"))),
+                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
+                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
+            ],
+            AssertionAxioms = [
+                new OWLClassAssertion(
+                    RDFVocabulary.SKOS.CONCEPT_SCHEME.ToEntity<OWLClass>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
+                new OWLClassAssertion(
+                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptA"))),
+                new OWLClassAssertion(
+                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
+                new OWLClassAssertion(
+                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptC"))),
+                new OWLObjectPropertyAssertion(
+                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
+                new OWLObjectPropertyAssertion(
+                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptB")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
+                new OWLObjectPropertyAssertion(
+                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptC")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
+                new OWLObjectPropertyAssertion(
+                    new OWLObjectProperty(RDFVocabulary.SKOS.RELATED_MATCH),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
+                new OWLObjectPropertyAssertion(
+                    RDFVocabulary.SKOS.NARROW_MATCH.ToEntity<OWLObjectProperty>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))), //clash
+                new OWLObjectPropertyAssertion(
+                    new OWLObjectProperty(RDFVocabulary.SKOS.RELATED_MATCH),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
+            ]
+        };
+        List<OWLIssue> issues = await SKOSRelatedConceptAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
+
+        Assert.IsNotNull(issues);
+        Assert.HasCount(1, issues);
+        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Error, issues[0].Severity);
+        Assert.IsTrue(string.Equals(issues[0].RuleName, SKOSRelatedConceptAnalysisRule.rulename));
+        Assert.IsTrue(string.Equals(issues[0].Description, SKOSRelatedConceptAnalysisRule.rulesugg2B));
+        Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptB' and 'ex:ConceptA' should be adjusted to not clash on associative VS mapping relations (skos:relatedMatch VS skos:broadMatch)"));
+    }
+
+    [TestMethod]
+    public async Task ShouldAnalyzeRelatedConceptAndWarnOnRule3A()
+    {
+        OWLOntology ontology = new OWLOntology
+        {
+            DeclarationAxioms = [
+                new OWLDeclaration(RDFVocabulary.SKOS.CONCEPT_SCHEME.ToEntity<OWLClass>()),
+                new OWLDeclaration(RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>()),
+                new OWLDeclaration(new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME)),
+                new OWLDeclaration(RDFVocabulary.SKOS.RELATED.ToEntity<OWLObjectProperty>()),
+                new OWLDeclaration(RDFVocabulary.SKOS.CLOSE_MATCH.ToEntity<OWLObjectProperty>()),
+                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
+                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptA"))),
+                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
+                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
+            ],
+            AssertionAxioms = [
+                new OWLClassAssertion(
+                    RDFVocabulary.SKOS.CONCEPT_SCHEME.ToEntity<OWLClass>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
+                new OWLClassAssertion(
+                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptA"))),
+                new OWLClassAssertion(
+                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
+                new OWLClassAssertion(
+                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptC"))),
+                new OWLObjectPropertyAssertion(
+                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
+                new OWLObjectPropertyAssertion(
+                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptB")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
+                new OWLObjectPropertyAssertion(
+                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptC")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
+                new OWLObjectPropertyAssertion(
+                    RDFVocabulary.SKOS.RELATED.ToEntity<OWLObjectProperty>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
+                new OWLObjectPropertyAssertion(
+                    RDFVocabulary.SKOS.CLOSE_MATCH.ToEntity<OWLObjectProperty>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))), //clash
+                new OWLObjectPropertyAssertion(
+                    RDFVocabulary.SKOS.RELATED.ToEntity<OWLObjectProperty>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
+            ]
+        };
+        List<OWLIssue> issues = await SKOSRelatedConceptAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
+
+        Assert.IsNotNull(issues);
+        Assert.HasCount(1, issues);
+        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Warning, issues[0].Severity);
+        Assert.IsTrue(string.Equals(issues[0].RuleName, SKOSRelatedConceptAnalysisRule.rulename));
+        Assert.IsTrue(string.Equals(issues[0].Description, SKOSRelatedConceptAnalysisRule.rulesugg3A));
+        Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptA' and 'ex:ConceptB' should be adjusted to not clash on associative VS mapping relations (skos:related VS skos:closeMatch)"));
+    }
+
+    [TestMethod]
+    public async Task ShouldAnalyzeRelatedConceptAndWarnOnRule3B()
+    {
+        OWLOntology ontology = new OWLOntology
+        {
+            DeclarationAxioms = [
+                new OWLDeclaration(RDFVocabulary.SKOS.CONCEPT_SCHEME.ToEntity<OWLClass>()),
+                new OWLDeclaration(RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>()),
+                new OWLDeclaration(new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME)),
+                new OWLDeclaration(new OWLObjectProperty(RDFVocabulary.SKOS.RELATED_MATCH)),
+                new OWLDeclaration(RDFVocabulary.SKOS.CLOSE_MATCH.ToEntity<OWLObjectProperty>()),
+                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
+                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptA"))),
+                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
+                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
+            ],
+            AssertionAxioms = [
+                new OWLClassAssertion(
+                    RDFVocabulary.SKOS.CONCEPT_SCHEME.ToEntity<OWLClass>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
+                new OWLClassAssertion(
+                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptA"))),
+                new OWLClassAssertion(
+                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
+                new OWLClassAssertion(
+                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptC"))),
+                new OWLObjectPropertyAssertion(
+                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
+                new OWLObjectPropertyAssertion(
+                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptB")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
+                new OWLObjectPropertyAssertion(
+                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptC")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
+                new OWLObjectPropertyAssertion(
+                    new OWLObjectProperty(RDFVocabulary.SKOS.RELATED_MATCH),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
+                new OWLObjectPropertyAssertion(
+                    RDFVocabulary.SKOS.CLOSE_MATCH.ToEntity<OWLObjectProperty>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))), //clash
+                new OWLObjectPropertyAssertion(
+                    new OWLObjectProperty(RDFVocabulary.SKOS.RELATED_MATCH),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
+            ]
+        };
+        List<OWLIssue> issues = await SKOSRelatedConceptAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
+
+        Assert.IsNotNull(issues);
+        Assert.HasCount(1, issues);
+        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Warning, issues[0].Severity);
+        Assert.IsTrue(string.Equals(issues[0].RuleName, SKOSRelatedConceptAnalysisRule.rulename));
+        Assert.IsTrue(string.Equals(issues[0].Description, SKOSRelatedConceptAnalysisRule.rulesugg3B));
+        Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptA' and 'ex:ConceptB' should be adjusted to not clash on associative VS mapping relations (skos:relatedMatch VS skos:closeMatch)"));
+    }
+
+    [TestMethod]
+    public async Task ShouldAnalyzeRelatedConceptAndWarnOnRule4A()
+    {
+        OWLOntology ontology = new OWLOntology
+        {
+            DeclarationAxioms = [
+                new OWLDeclaration(RDFVocabulary.SKOS.CONCEPT_SCHEME.ToEntity<OWLClass>()),
+                new OWLDeclaration(RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>()),
+                new OWLDeclaration(new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME)),
+                new OWLDeclaration(RDFVocabulary.SKOS.RELATED.ToEntity<OWLObjectProperty>()),
+                new OWLDeclaration(RDFVocabulary.SKOS.EXACT_MATCH.ToEntity<OWLObjectProperty>()),
+                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
+                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptA"))),
+                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
+                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
+            ],
+            AssertionAxioms = [
+                new OWLClassAssertion(
+                    RDFVocabulary.SKOS.CONCEPT_SCHEME.ToEntity<OWLClass>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
+                new OWLClassAssertion(
+                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptA"))),
+                new OWLClassAssertion(
+                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
+                new OWLClassAssertion(
+                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptC"))),
+                new OWLObjectPropertyAssertion(
+                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
+                new OWLObjectPropertyAssertion(
+                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptB")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
+                new OWLObjectPropertyAssertion(
+                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptC")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
+                new OWLObjectPropertyAssertion(
+                    RDFVocabulary.SKOS.RELATED.ToEntity<OWLObjectProperty>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
+                new OWLObjectPropertyAssertion(
+                    RDFVocabulary.SKOS.EXACT_MATCH.ToEntity<OWLObjectProperty>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))), //clash
+                new OWLObjectPropertyAssertion(
+                    RDFVocabulary.SKOS.RELATED.ToEntity<OWLObjectProperty>(),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
+                    new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
+            ]
+        };
+        List<OWLIssue> issues = await SKOSRelatedConceptAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
+
+        Assert.IsNotNull(issues);
+        Assert.HasCount(1, issues);
+        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Warning, issues[0].Severity);
+        Assert.IsTrue(string.Equals(issues[0].RuleName, SKOSRelatedConceptAnalysisRule.rulename));
         Assert.IsTrue(string.Equals(issues[0].Description, SKOSRelatedConceptAnalysisRule.rulesugg4A));
-        Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptA' and 'ex:ConceptB' should be adjusted to not clash on associative VS mapping relations (skos:related VS skos:narrowMatch)"));
+        Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptA' and 'ex:ConceptB' should be adjusted to not clash on associative VS mapping relations (skos:related VS skos:exactMatch)"));
     }
 
     [TestMethod]
@@ -490,7 +750,7 @@ public class SKOSRelatedConceptAnalysisRuleTest
                 new OWLDeclaration(RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>()),
                 new OWLDeclaration(new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME)),
                 new OWLDeclaration(new OWLObjectProperty(RDFVocabulary.SKOS.RELATED_MATCH)),
-                new OWLDeclaration(RDFVocabulary.SKOS.NARROW_MATCH.ToEntity<OWLObjectProperty>()),
+                new OWLDeclaration(RDFVocabulary.SKOS.EXACT_MATCH.ToEntity<OWLObjectProperty>()),
                 new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
                 new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptA"))),
                 new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
@@ -526,7 +786,7 @@ public class SKOSRelatedConceptAnalysisRuleTest
                     new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
                     new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
                 new OWLObjectPropertyAssertion(
-                    RDFVocabulary.SKOS.NARROW_MATCH.ToEntity<OWLObjectProperty>(),
+                    RDFVocabulary.SKOS.EXACT_MATCH.ToEntity<OWLObjectProperty>(),
                     new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
                     new OWLNamedIndividual(new RDFResource("ex:ConceptB"))), //clash
                 new OWLObjectPropertyAssertion(
@@ -535,273 +795,13 @@ public class SKOSRelatedConceptAnalysisRuleTest
                     new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
             ]
         };
-        List<OWLIssue> issues = await SKOSRelatedConceptAnalysisRule.ExecuteRuleAsync(ontology);
+        List<OWLIssue> issues = await SKOSRelatedConceptAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
         Assert.IsNotNull(issues);
         Assert.HasCount(1, issues);
         Assert.AreEqual(OWLEnums.OWLIssueSeverity.Error, issues[0].Severity);
         Assert.IsTrue(string.Equals(issues[0].RuleName, SKOSRelatedConceptAnalysisRule.rulename));
         Assert.IsTrue(string.Equals(issues[0].Description, SKOSRelatedConceptAnalysisRule.rulesugg4B));
-        Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptA' and 'ex:ConceptB' should be adjusted to not clash on associative VS mapping relations (skos:relatedMatch VS skos:narrowMatch)"));
-    }
-
-    [TestMethod]
-    public async Task ShouldAnalyzeRelatedConceptAndViolateRule5A()
-    {
-        OWLOntology ontology = new OWLOntology
-        {
-            DeclarationAxioms = [
-                new OWLDeclaration(RDFVocabulary.SKOS.CONCEPT_SCHEME.ToEntity<OWLClass>()),
-                new OWLDeclaration(RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>()),
-                new OWLDeclaration(new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME)),
-                new OWLDeclaration(RDFVocabulary.SKOS.RELATED.ToEntity<OWLObjectProperty>()),
-                new OWLDeclaration(RDFVocabulary.SKOS.CLOSE_MATCH.ToEntity<OWLObjectProperty>()),
-                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
-                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptA"))),
-                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
-                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
-            ],
-            AssertionAxioms = [
-                new OWLClassAssertion(
-                    RDFVocabulary.SKOS.CONCEPT_SCHEME.ToEntity<OWLClass>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
-                new OWLClassAssertion(
-                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptA"))),
-                new OWLClassAssertion(
-                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
-                new OWLClassAssertion(
-                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptC"))),
-                new OWLObjectPropertyAssertion(
-                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
-                new OWLObjectPropertyAssertion(
-                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptB")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
-                new OWLObjectPropertyAssertion(
-                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptC")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
-                new OWLObjectPropertyAssertion(
-                    RDFVocabulary.SKOS.RELATED.ToEntity<OWLObjectProperty>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
-                new OWLObjectPropertyAssertion(
-                    RDFVocabulary.SKOS.CLOSE_MATCH.ToEntity<OWLObjectProperty>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))), //clash
-                new OWLObjectPropertyAssertion(
-                    RDFVocabulary.SKOS.RELATED.ToEntity<OWLObjectProperty>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
-            ]
-        };
-        List<OWLIssue> issues = await SKOSRelatedConceptAnalysisRule.ExecuteRuleAsync(ontology);
-
-        Assert.IsNotNull(issues);
-        Assert.HasCount(1, issues);
-        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Error, issues[0].Severity);
-        Assert.IsTrue(string.Equals(issues[0].RuleName, SKOSRelatedConceptAnalysisRule.rulename));
-        Assert.IsTrue(string.Equals(issues[0].Description, SKOSRelatedConceptAnalysisRule.rulesugg5A));
-        Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptA' and 'ex:ConceptB' should be adjusted to not clash on associative VS mapping relations (skos:related VS skos:closeMatch)"));
-    }
-
-    [TestMethod]
-    public async Task ShouldAnalyzeRelatedConceptAndViolateRule5B()
-    {
-        OWLOntology ontology = new OWLOntology
-        {
-            DeclarationAxioms = [
-                new OWLDeclaration(RDFVocabulary.SKOS.CONCEPT_SCHEME.ToEntity<OWLClass>()),
-                new OWLDeclaration(RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>()),
-                new OWLDeclaration(new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME)),
-                new OWLDeclaration(new OWLObjectProperty(RDFVocabulary.SKOS.RELATED_MATCH)),
-                new OWLDeclaration(RDFVocabulary.SKOS.CLOSE_MATCH.ToEntity<OWLObjectProperty>()),
-                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
-                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptA"))),
-                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
-                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
-            ],
-            AssertionAxioms = [
-                new OWLClassAssertion(
-                    RDFVocabulary.SKOS.CONCEPT_SCHEME.ToEntity<OWLClass>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
-                new OWLClassAssertion(
-                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptA"))),
-                new OWLClassAssertion(
-                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
-                new OWLClassAssertion(
-                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptC"))),
-                new OWLObjectPropertyAssertion(
-                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
-                new OWLObjectPropertyAssertion(
-                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptB")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
-                new OWLObjectPropertyAssertion(
-                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptC")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
-                new OWLObjectPropertyAssertion(
-                    new OWLObjectProperty(RDFVocabulary.SKOS.RELATED_MATCH),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
-                new OWLObjectPropertyAssertion(
-                    RDFVocabulary.SKOS.CLOSE_MATCH.ToEntity<OWLObjectProperty>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))), //clash
-                new OWLObjectPropertyAssertion(
-                    new OWLObjectProperty(RDFVocabulary.SKOS.RELATED_MATCH),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
-            ]
-        };
-        List<OWLIssue> issues = await SKOSRelatedConceptAnalysisRule.ExecuteRuleAsync(ontology);
-
-        Assert.IsNotNull(issues);
-        Assert.HasCount(1, issues);
-        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Error, issues[0].Severity);
-        Assert.IsTrue(string.Equals(issues[0].RuleName, SKOSRelatedConceptAnalysisRule.rulename));
-        Assert.IsTrue(string.Equals(issues[0].Description, SKOSRelatedConceptAnalysisRule.rulesugg5B));
-        Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptA' and 'ex:ConceptB' should be adjusted to not clash on associative VS mapping relations (skos:relatedMatch VS skos:closeMatch)"));
-    }
-
-    [TestMethod]
-    public async Task ShouldAnalyzeRelatedConceptAndViolateRule6A()
-    {
-        OWLOntology ontology = new OWLOntology
-        {
-            DeclarationAxioms = [
-                new OWLDeclaration(RDFVocabulary.SKOS.CONCEPT_SCHEME.ToEntity<OWLClass>()),
-                new OWLDeclaration(RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>()),
-                new OWLDeclaration(new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME)),
-                new OWLDeclaration(RDFVocabulary.SKOS.RELATED.ToEntity<OWLObjectProperty>()),
-                new OWLDeclaration(RDFVocabulary.SKOS.EXACT_MATCH.ToEntity<OWLObjectProperty>()),
-                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
-                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptA"))),
-                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
-                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
-            ],
-            AssertionAxioms = [
-                new OWLClassAssertion(
-                    RDFVocabulary.SKOS.CONCEPT_SCHEME.ToEntity<OWLClass>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
-                new OWLClassAssertion(
-                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptA"))),
-                new OWLClassAssertion(
-                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
-                new OWLClassAssertion(
-                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptC"))),
-                new OWLObjectPropertyAssertion(
-                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
-                new OWLObjectPropertyAssertion(
-                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptB")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
-                new OWLObjectPropertyAssertion(
-                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptC")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
-                new OWLObjectPropertyAssertion(
-                    RDFVocabulary.SKOS.RELATED.ToEntity<OWLObjectProperty>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
-                new OWLObjectPropertyAssertion(
-                    RDFVocabulary.SKOS.EXACT_MATCH.ToEntity<OWLObjectProperty>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))), //clash
-                new OWLObjectPropertyAssertion(
-                    RDFVocabulary.SKOS.RELATED.ToEntity<OWLObjectProperty>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
-            ]
-        };
-        List<OWLIssue> issues = await SKOSRelatedConceptAnalysisRule.ExecuteRuleAsync(ontology);
-
-        Assert.IsNotNull(issues);
-        Assert.HasCount(1, issues);
-        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Error, issues[0].Severity);
-        Assert.IsTrue(string.Equals(issues[0].RuleName, SKOSRelatedConceptAnalysisRule.rulename));
-        Assert.IsTrue(string.Equals(issues[0].Description, SKOSRelatedConceptAnalysisRule.rulesugg6A));
-        Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptA' and 'ex:ConceptB' should be adjusted to not clash on associative VS mapping relations (skos:related VS skos:exactMatch)"));
-    }
-
-    [TestMethod]
-    public async Task ShouldAnalyzeRelatedConceptAndViolateRule6B()
-    {
-        OWLOntology ontology = new OWLOntology
-        {
-            DeclarationAxioms = [
-                new OWLDeclaration(RDFVocabulary.SKOS.CONCEPT_SCHEME.ToEntity<OWLClass>()),
-                new OWLDeclaration(RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>()),
-                new OWLDeclaration(new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME)),
-                new OWLDeclaration(new OWLObjectProperty(RDFVocabulary.SKOS.RELATED_MATCH)),
-                new OWLDeclaration(RDFVocabulary.SKOS.EXACT_MATCH.ToEntity<OWLObjectProperty>()),
-                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
-                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptA"))),
-                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
-                new OWLDeclaration(new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
-            ],
-            AssertionAxioms = [
-                new OWLClassAssertion(
-                    RDFVocabulary.SKOS.CONCEPT_SCHEME.ToEntity<OWLClass>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
-                new OWLClassAssertion(
-                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptA"))),
-                new OWLClassAssertion(
-                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
-                new OWLClassAssertion(
-                    RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptC"))),
-                new OWLObjectPropertyAssertion(
-                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
-                new OWLObjectPropertyAssertion(
-                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptB")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
-                new OWLObjectPropertyAssertion(
-                    new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptC")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptScheme"))),
-                new OWLObjectPropertyAssertion(
-                    new OWLObjectProperty(RDFVocabulary.SKOS.RELATED_MATCH),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))),
-                new OWLObjectPropertyAssertion(
-                    RDFVocabulary.SKOS.EXACT_MATCH.ToEntity<OWLObjectProperty>(),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptB"))), //clash
-                new OWLObjectPropertyAssertion(
-                    new OWLObjectProperty(RDFVocabulary.SKOS.RELATED_MATCH),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptA")),
-                    new OWLNamedIndividual(new RDFResource("ex:ConceptC")))
-            ]
-        };
-        List<OWLIssue> issues = await SKOSRelatedConceptAnalysisRule.ExecuteRuleAsync(ontology);
-
-        Assert.IsNotNull(issues);
-        Assert.HasCount(1, issues);
-        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Error, issues[0].Severity);
-        Assert.IsTrue(string.Equals(issues[0].RuleName, SKOSRelatedConceptAnalysisRule.rulename));
-        Assert.IsTrue(string.Equals(issues[0].Description, SKOSRelatedConceptAnalysisRule.rulesugg6B));
         Assert.IsTrue(string.Equals(issues[0].Suggestion, "SKOS concepts 'ex:ConceptA' and 'ex:ConceptB' should be adjusted to not clash on associative VS mapping relations (skos:relatedMatch VS skos:exactMatch)"));
     }
     #endregion
