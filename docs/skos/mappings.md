@@ -233,6 +233,12 @@ vallerosa.DeclareCollection(rossoBlend, new[] { sangiovese, canaiolo }, new[] { 
 
 </div>
 
+The file already holds this blend. Since OWLSharp 5.2 a declaration does not look for an equal axiom: declaring one again adds a copy, which the reasoner, the validator, the profiler and the export drop on their own, while a direct read of the assertions sees it until `DeduplicateAsync` drops it on demand:
+
+```csharp
+await vallerosa.DeduplicateAsync();
+```
+
 `GetCollectionsInScheme(scheme)` lists the collections of a scheme and `CheckHasCollection(scheme, collection)` tells whether one is among them; the members are the `skos:member` assertions of the collection:
 
 ```csharp

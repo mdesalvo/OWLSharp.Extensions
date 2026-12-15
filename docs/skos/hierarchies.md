@@ -98,6 +98,12 @@ vallerosa.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(style, riserva201
 
 `vr:style` is a property of the Vallerosa vocabulary, from a wine to the concept of its style: SKOS says how concepts relate to each other, not how a thing is filed under one, so each vocabulary brings its own property for that.
 
+The file already holds these assertions. Since OWLSharp 5.2 a declaration does not look for an equal axiom: declaring one again adds a copy, which the reasoner, the validator, the profiler and the export drop on their own, while a direct read of the assertions sees it until `DeduplicateAsync` drops it on demand:
+
+```csharp
+await vallerosa.DeduplicateAsync();
+```
+
 ## What stands under the still wines
 
 | Method | Answers |
