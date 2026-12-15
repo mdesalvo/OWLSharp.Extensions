@@ -16,7 +16,7 @@ using OWLSharp.Ontology;
 using OWLSharp.Extensions.GEO;
 ```
 
-The first chapter turns a place into a feature with a geometry and reads the geometry back. The second measures distances, lengths and areas, then draws the geometries that follow from a shape: a buffer, a centroid, an envelope, a hull, a boundary. The third asks how 2 features stand to each other: near, north of, within, touching, crossing. The last one joins the shapes with the rest of the ontology: the hectares of each grape, the bottles sold in each direction.
+The first chapter turns a place into a feature with a geometry and reads the geometry back. The second measures distances, lengths and areas, then draws the geometries that follow from a shape: a buffer, a centroid, an envelope, a hull, a boundary. The third asks how 2 features stand to each other: near, north of, within, touching, crossing. The fourth deduces how regions stand from the relations the ontology states, with no geometry. The last one joins the shapes with the rest of the ontology: the hectares of each grape, the bottles sold in each direction.
 
 {% include layer-cards.html group="Space" %}
 

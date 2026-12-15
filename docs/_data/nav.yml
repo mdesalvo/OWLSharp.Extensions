@@ -26,6 +26,7 @@
     - { title: Features and geometries, url: /geo/features/, blurb: "Points, lines and areas: the cellar, the subzones, the vineyards, the shops and the van round." }
     - { title: Measures and derived geometries, url: /geo/measures/, blurb: "Distances, lengths, areas, buffers, centroids, hulls and envelopes." }
     - { title: Spatial relations, url: /geo/relations/, blurb: "Near, north of, within, touching, crossing: how features stand to each other." }
+    - { title: Spatial reasoning, url: /geo/reasoner/, blurb: "Deduce how regions stand to each other, before anyone draws them." }
     - { title: Where grapes grow and wines go, url: /geo/distribution/, blurb: "The hectares of each grape and the bottles of each direction." }
 - group: Beyond
   pages:

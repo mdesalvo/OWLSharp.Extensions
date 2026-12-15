@@ -160,3 +160,42 @@ Console.WriteLine($"{oneRound.Count} inferences, {cellarBook.AssertionAxioms.Cou
 </div>
 
 An inference the ontology already asserts is left out of the list. `MaxAllowedIterations` does not bound the rounds of the temporal reasoner, which stops when nothing is new. The relations it writes can contradict each other when the ontology states the wrong ones: finding those is the job of the [temporal validator]({{ '/time/validator/' | relative_url }}).
+
+## The boundaries of the clays
+
+The leaflet of Le Crete tells the age of its clays with the epochs of the [geologic scale]({{ '/time/calendars/' | relative_url }}): the Miocene, then the Pliocene that laid them down, then the Pleistocene. The scale states each epoch with the boundary it begins at and the boundary it ends at; it does not state which boundary comes first. THORS says neither: its eras are `time:ProperInterval`, whose beginning OWL-TIME puts before the end, but no axiom of THORS or OWL-TIME can turn that into an order of the boundaries.
+
+`THORSReasoner` does, with rules of its own, `TIMEEnums.THORSReasonerRules`, since THORS extends OWL-TIME rather than being part of it. It is built and run as the temporal reasoner: `THORSReasoner.Default` has every rule, `AddRule` builds one with the rules you choose, `ApplyToOntologyAsync` returns the `OWLInference` it found. Its rule is `EraBoundaryBeforeEntailment`: for every `thors:Era`, the boundary whose `thors:nextEra` it is comes `time:before` the boundary whose `thors:previousEra` it is. The era must be typed `thors:Era`, as `DeclareEra` does; an inference the ontology already asserts is left out.
+
+```csharp
+TIMEOrdinalReferenceSystem geologicScale = new TIMEOrdinalReferenceSystem(new RDFResource(vrd + "geologic-scale"));
+
+TIMEInstant baseOfMiocene = new TIMEInstant(new RDFResource(vrd + "base-of-miocene"), new TIMEInstantPosition(new RDFResource(vrd + "base-of-miocene-position"), TIMEPositionReferenceSystem.Geologic, 23.03));
+TIMEInstant baseOfPliocene = new TIMEInstant(new RDFResource(vrd + "base-of-pliocene"), new TIMEInstantPosition(new RDFResource(vrd + "base-of-pliocene-position"), TIMEPositionReferenceSystem.Geologic, 5.333));
+TIMEInstant baseOfPleistocene = new TIMEInstant(new RDFResource(vrd + "base-of-pleistocene"), new TIMEInstantPosition(new RDFResource(vrd + "base-of-pleistocene-position"), TIMEPositionReferenceSystem.Geologic, 2.58));
+TIMEInstant baseOfHolocene = new TIMEInstant(new RDFResource(vrd + "base-of-holocene"), new TIMEInstantPosition(new RDFResource(vrd + "base-of-holocene-position"), TIMEPositionReferenceSystem.Geologic, 0.0117));
+
+geologicScale.DeclareEra(new RDFResource(vrd + "miocene"), baseOfMiocene, baseOfPliocene)
+             .DeclareEra(new RDFResource(vrd + "pliocene"), baseOfPliocene, baseOfPleistocene)
+             .DeclareEra(new RDFResource(vrd + "pleistocene"), baseOfPleistocene, baseOfHolocene);
+
+List<OWLInference> boundaryOrder = await THORSReasoner.Default.ApplyToOntologyAsync(geologicScale.Ontology);
+
+foreach (OWLInference inference in boundaryOrder)
+{
+    OWLObjectPropertyAssertion order = (OWLObjectPropertyAssertion)inference.Axiom;
+    Console.WriteLine($"{order.SourceIndividualExpression.GetIRI()} | {order.ObjectPropertyExpression.GetIRI()} | {order.TargetIndividualExpression.GetIRI()} | {inference.RuleName}");
+}
+```
+
+<div class="result" markdown="1">
+
+```
+https://vallerosa.example/id/base-of-miocene | http://www.w3.org/2006/time#before | https://vallerosa.example/id/base-of-pliocene | THORSEraBoundaryBeforeEntailmentRule
+https://vallerosa.example/id/base-of-pliocene | http://www.w3.org/2006/time#before | https://vallerosa.example/id/base-of-pleistocene | THORSEraBoundaryBeforeEntailmentRule
+https://vallerosa.example/id/base-of-pleistocene | http://www.w3.org/2006/time#before | https://vallerosa.example/id/base-of-holocene | THORSEraBoundaryBeforeEntailmentRule
+```
+
+</div>
+
+Each epoch orders its own 2 boundaries. `time:before` is transitive in OWL-TIME, so the 3 orders chain: a reasoner that reads them with the T-BOX of OWL-TIME also puts the base of the Miocene before the base of the Holocene.
