@@ -401,8 +401,7 @@ namespace OWLSharp.Extensions.TIME
                 #endregion
 
                 #region Iterate
-                if (reasonerOptions.EnableIterativeReasoning
-                     && inferences.Count > 0)
+                if (reasonerOptions.EnableIterativeReasoning && inferences.Count > 0)
                 {
                     OWLEvents.RaiseInfo("Merging OWL-TIME inferences...");
 

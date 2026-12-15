@@ -53,6 +53,17 @@ namespace OWLSharp.Extensions.TIME
         }
 
         /// <summary>
+        /// THORSReasonerRules represents an enumeration for supported THORS reasoner rules
+        /// </summary>
+        public enum THORSReasonerRules
+        {
+            /// <summary>
+            /// ERA(?E) ^ NEXTERA(?B1,?E) ^ PREVIOUSERA(?B2,?E) -> BEFORE(?B1,?B2)
+            /// </summary>
+            EraBoundaryBeforeEntailment = 1
+        }
+
+        /// <summary>
         /// TIMEReasonerRules represents an enumeration for supported OWL-TIME reasoner rules
         /// </summary>
         public enum TIMEReasonerRules

@@ -10,7 +10,7 @@ OWLSharp.Extensions is a set of extension libraries for [OWLSharp](https://githu
 - **GEO** (`OWLSharp.Extensions.GEO`) — spatial features (GeoSPARQL), backed by NetTopologySuite/ProjNet.
 - **TIME** (`OWLSharp.Extensions.TIME`) — temporal features and Allen relations (OWL-TIME).
 
-All three follow the same shape: a static `<Domain>Helper` class exposing extension methods on `OWLOntology` (declare A-BOX axioms, query/analyze), plus (for SKOS and TIME) a `<Domain>Validator` and (for TIME) a `<Domain>Reasoner`, each built from a pluggable rule set.
+All three follow the same shape: a static `<Domain>Helper` class exposing extension methods on `OWLOntology` (declare A-BOX axioms, query/analyze), plus (for SKOS and TIME) a `<Domain>Validator` and (for TIME and GEO) a `<Domain>Reasoner`, each built from a pluggable rule set. TIME also has a `THORSReasoner` for the THORS extension of OWL-TIME.
 
 ## Build & test
 
@@ -54,18 +54,18 @@ Every TIME getter reads the ontology through one `TIMEOntologyReader` (private, 
 
 GEO and TIME model entities as dedicated value types rather than raw RDF: `GEOEntity`/`GEOPoint`/`GEOLine`/`GEOArea` (`GEO/GEOEntity.cs`) wrap an NTS `Geometry` and know how to serialize themselves to WKT/GML; `TIMEInstant`/`TIMEInterval`/`TIMECoordinate`/`TIMEExtent`/`TIMEUnit` (`TIME/Abstractions/`) model temporal positions/durations across reference systems, with `TIMEConverter` doing position↔coordinate and calendar-TRS conversions.
 
-### Validators (SKOS, TIME) and the Reasoner (TIME)
+### Validators (SKOS, TIME) and Reasoners (TIME, THORS, GEO)
 
-`SKOSValidator` / `TIMEValidator` / `TIMEReasoner` all share one pattern:
+`SKOSValidator` / `TIMEValidator` / `TIMEReasoner` / `THORSReasoner` / `GEOReasoner` all share one pattern:
 
-- A `Rules` list of an enum (`SKOSEnums.SKOSValidatorRules`, `TIMEEnums.TIMEValidatorRules`, `TIMEEnums.TIMEReasonerRules`); a `Default` static instance runs every rule in the enum.
+- A `Rules` list of an enum (`SKOSEnums.SKOSValidatorRules`, `TIMEEnums.TIMEValidatorRules`, `TIMEEnums.TIMEReasonerRules`, `TIMEEnums.THORSReasonerRules`, `GEOEnums.GEOReasonerRules`); a `Default` static instance runs every rule in the enum.
 - `ApplyToOntologyAsync(ontology)` fans the selected rules out in parallel (`Parallel.ForEachAsync` on net8+, `Dasync.Collections.ParallelForEachAsync` otherwise — this is the reason for the `#if !NET8_0_OR_GREATER` guard), collects results into a per-rule dictionary, then flattens to `List<OWLIssue>` (validators) or `List<OWLInference>` (reasoner).
-- Each individual rule lives in its own `internal static class` under a `RuleSet/` subfolder (`SKOS/Validator/RuleSet/`, `TIME/Validator/RuleSet/`, `TIME/Reasoner/RuleSet/`), named `<Rule>AnalysisRule` (validators) or `<Rule>EntailmentRule` (reasoner), sharing the parent namespace (no extra `using` needed). SKOS validator rules expose `internal static Task<List<OWLIssue>> ExecuteRuleAsync(OWLOntology)` and mostly evaluate `SWRLRule`s.
-- TIME rules take instead the `OWLKnowledgeContext` of OWLSharp (internal, visible to this assembly through `InternalsVisibleTo`) that `TIMEValidator` builds once per run and `TIMEReasoner` once per round: its assertions indexed by property are read once for all the rules. TIME validator rules call `TIMEValidatorHelper.CheckRelationClash`; 97 of the 99 reasoner rules call `TIMEReasonerHelper.ComposeRelationsAsync`, a join of two relations that skips the pairs the resulting relation already holds, while `EqualsEntailment` and `EqualsInverseEntailment` evaluate a `SWRLRule` and drop the equalities already asserted. Every reasoner rule thus returns only new assertions: the reasoner merges them without checking them against the ontology.
+- Each individual rule lives in its own `internal static class` under a `RuleSet/` subfolder (`SKOS/Validator/RuleSet/`, `TIME/Validator/RuleSet/`, `TIME/Reasoner/RuleSet/TIME/`, `TIME/Reasoner/RuleSet/THORS/`, `GEO/Reasoner/RuleSet/`), named `<Rule>AnalysisRule` (validators) or `<Rule>EntailmentRule` (reasoner), sharing the parent namespace (no extra `using` needed). SKOS validator rules expose `internal static Task<List<OWLIssue>> ExecuteRuleAsync(OWLOntology)` and mostly evaluate `SWRLRule`s.
+- TIME rules take instead the `OWLKnowledgeContext` of OWLSharp (internal, visible to this assembly through `InternalsVisibleTo`) that `TIMEValidator` builds once per run and `TIMEReasoner` once per round: its assertions indexed by property are read once for all the rules. TIME validator rules call `TIMEValidatorHelper.CheckRelationClash`; 97 of the 99 reasoner rules call `TIMEReasonerHelper.ComposeRelationsAsync`, a join of two relations that skips the pairs the resulting relation already holds, while `EqualsEntailment` and `EqualsInverseEntailment` evaluate a `SWRLRule` and drop the equalities already asserted. The only THORS rule (`EraBoundaryBeforeEntailment`) evaluates a `SWRLRule` the same way. GEO reasoner rules work on the RCC8 relations only (the Simple Features and Egenhofer ones apply to points and lines too, where the RCC8 composition table does not hold): 27 call `GEOReasonerHelper.ComposeRelationsAsync` for the compositions with a single result, 8 call `GEOReasonerHelper.ReverseRelationAsync` for inverses and symmetries, since the GeoSPARQL T-BOX declares neither. Every reasoner rule thus returns only new assertions: the reasoner merges them without checking them against the ontology.
 
-**To add a new rule**: create the rule class in the appropriate `RuleSet/` folder following an existing sibling as a template, add the corresponding enum value to `SKOSEnums`/`TIMEEnums` and wire a `case` for it into the `switch` in `SKOSValidator`/`TIMEValidator`/`TIMEReasoner`.
+**To add a new rule**: create the rule class in the appropriate `RuleSet/` folder following an existing sibling as a template, add the corresponding enum value to `SKOSEnums`/`TIMEEnums`/`GEOEnums` and wire a `case` for it into the `switch` in `SKOSValidator`/`TIMEValidator`/`TIMEReasoner`/`THORSReasoner`/`GEOReasoner`.
 
-GEO currently has no validator/reasoner counterpart — only the `GEOHelper` declare/analyze surface.
+GEO has no validator yet (#27).
 
 ### Namespace boundary
 
