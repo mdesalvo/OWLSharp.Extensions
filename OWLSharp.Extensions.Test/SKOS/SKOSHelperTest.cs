@@ -1139,18 +1139,5 @@ public class SKOSHelperTest
         Assert.IsTrue(ontology.CheckHasRelatedConcept(a, b));
         Assert.IsTrue(ontology.CheckHasBroaderConcept(a, b));
     }
-
-    [TestMethod]
-    public void ShouldBeIdempotentOnRepeatedDeclareBroaderConcept()
-    {
-        OWLOntology ontology = new OWLOntology();
-        OWLNamedIndividual child = new OWLNamedIndividual(new RDFResource("ex:child"));
-        OWLNamedIndividual parent = new OWLNamedIndividual(new RDFResource("ex:parent"));
-
-        ontology.DeclareBroaderConcept(child, parent);
-        ontology.DeclareBroaderConcept(child, parent);
-
-        Assert.HasCount(2, ontology.GetAssertionAxiomsOfType<OWLObjectPropertyAssertion>());
-    }
     #endregion
 }

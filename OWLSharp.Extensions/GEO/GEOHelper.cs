@@ -1315,9 +1315,6 @@ namespace OWLSharp.Extensions.GEO
         /// </summary>
         private sealed class GEOGeometryReader
         {
-            //GeoSPARQL 1.1 names the default geometry geo:hasDefaultGeometry, a term the vocabulary of RDFSharp does not offer yet
-            private static readonly RDFResource HasDefaultGeometry = new RDFResource($"{RDFVocabulary.GEOSPARQL.BASE_URI}hasDefaultGeometry");
-
             //The assertions of the ontology indexed by property, so that each lookup below reads only the properties of geometries
             private readonly OWLKnowledgeContext knowledgeContext;
 
@@ -1342,7 +1339,7 @@ namespace OWLSharp.Extensions.GEO
                 knowledgeContext = new OWLKnowledgeContext(ontology);
 
                 //GeoSPARQL 1.1 and 1.0 name the default geometry with 2 properties: both give it, the one of 1.1 first
-                defaultGeometries = IndexGeometriesByFeature(HasDefaultGeometry, RDFVocabulary.GEOSPARQL.DEFAULT_GEOMETRY);
+                defaultGeometries = IndexGeometriesByFeature(RDFVocabulary.GEOSPARQL.HAS_DEFAULT_GEOMETRY, RDFVocabulary.GEOSPARQL.DEFAULT_GEOMETRY);
                 secondaryGeometries = IndexGeometriesByFeature(RDFVocabulary.GEOSPARQL.HAS_GEOMETRY);
 
                 //A geometry carries its serializations as literals of geosparql:asWKT and geosparql:asGML

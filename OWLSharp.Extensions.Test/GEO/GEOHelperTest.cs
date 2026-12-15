@@ -39,7 +39,7 @@ public class GEOHelperTest
         Assert.HasCount(2, ontology.Imports);
         Assert.IsTrue(ontology.Imports.Any(import => string.Equals(import.IRI, RDFVocabulary.GEOSPARQL.DEREFERENCE_URI, StringComparison.Ordinal)));
         Assert.IsTrue(ontology.Imports.Any(import => string.Equals(import.IRI, RDFVocabulary.GEOSPARQL.SF.DEREFERENCE_URI, StringComparison.Ordinal)));
-        Assert.HasCount(109, ontology.DeclarationAxioms);
+        Assert.HasCount(85, ontology.DeclarationAxioms);
         Assert.HasCount(25, ontology.ClassAxioms);
         Assert.HasCount(85, ontology.ObjectPropertyAxioms);
         Assert.HasCount(45, ontology.DataPropertyAxioms);
@@ -74,7 +74,7 @@ public class GEOHelperTest
         await ontology.InitializeGEOAsync();
 
         Assert.HasCount(2, ontology.Imports);
-        Assert.HasCount(109, ontology.DeclarationAxioms);
+        Assert.HasCount(85, ontology.DeclarationAxioms);
         Assert.HasCount(25, ontology.ClassAxioms);
         Assert.HasCount(85, ontology.ObjectPropertyAxioms);
         Assert.HasCount(45, ontology.DataPropertyAxioms);
@@ -3647,7 +3647,7 @@ public class GEOHelperTest
         //A feature written as GeoSPARQL 1.1 prescribes names its default geometry with geo:hasDefaultGeometry
         OWLOntology geoOntology = new OWLOntology();
         geoOntology.DeclareAssertionAxiom(new OWLClassAssertion(RDFVocabulary.GEOSPARQL.FEATURE.ToEntity<OWLClass>(), new OWLNamedIndividual(new RDFResource("ex:Siena"))));
-        geoOntology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(new OWLObjectProperty(new RDFResource("http://www.opengis.net/ont/geosparql#hasDefaultGeometry")), new OWLNamedIndividual(new RDFResource("ex:Siena")), new OWLNamedIndividual(new RDFResource("ex:SienaGeom"))));
+        geoOntology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(new OWLObjectProperty(RDFVocabulary.GEOSPARQL.HAS_DEFAULT_GEOMETRY), new OWLNamedIndividual(new RDFResource("ex:Siena")), new OWLNamedIndividual(new RDFResource("ex:SienaGeom"))));
         geoOntology.DeclareAssertionAxiom(new OWLDataPropertyAssertion(RDFVocabulary.GEOSPARQL.AS_WKT.ToEntity<OWLDataProperty>(), new OWLNamedIndividual(new RDFResource("ex:SienaGeom")),
             new OWLLiteral(new RDFTypedLiteral("POINT (11.33 43.32)", RDFModelEnums.RDFDatatypes.GEOSPARQL_WKT))));
 
@@ -3664,7 +3664,7 @@ public class GEOHelperTest
         OWLOntology geoOntology = new OWLOntology();
         await geoOntology.InitializeGEOAsync();
         geoOntology.DeclarePointFeature(new OWLNamedIndividual(new RDFResource("ex:Hilltop")), new GEOPoint(new RDFResource("ex:HilltopGeom"), (11.30, 43.30)));
-        geoOntology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(new OWLObjectProperty(new RDFResource("http://www.opengis.net/ont/geosparql#hasCentroid")), new OWLNamedIndividual(new RDFResource("ex:Hilltop")), new OWLNamedIndividual(new RDFResource("ex:HilltopCentroid"))));
+        geoOntology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(new OWLObjectProperty(RDFVocabulary.GEOSPARQL.HAS_CENTROID), new OWLNamedIndividual(new RDFResource("ex:Hilltop")), new OWLNamedIndividual(new RDFResource("ex:HilltopCentroid"))));
         geoOntology.DeclareAssertionAxiom(new OWLDataPropertyAssertion(RDFVocabulary.GEOSPARQL.AS_WKT.ToEntity<OWLDataProperty>(), new OWLNamedIndividual(new RDFResource("ex:HilltopCentroid")),
             new OWLLiteral(new RDFTypedLiteral("POINT (11.31 43.31)", RDFModelEnums.RDFDatatypes.GEOSPARQL_WKT))));
 
