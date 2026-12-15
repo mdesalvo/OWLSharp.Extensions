@@ -61,6 +61,153 @@ namespace OWLSharp.Extensions.GEO
         }
 
         /// <summary>
+        /// GEOReasonerRules represents an enumeration for supported GeoSPARQL reasoner rules on the RCC8 relations
+        /// </summary>
+        public enum GEOReasonerRules
+        {
+            /// <summary>
+            /// RCC8DC(?F1,?F2) ^ RCC8EQ(?F2,?F3) -> RCC8DC(?F1,?F3)
+            /// </summary>
+            DcEqEntailment = 1,
+            /// <summary>
+            /// RCC8DC(?F1,?F2) ^ RCC8NTPPI(?F2,?F3) -> RCC8DC(?F1,?F3)
+            /// </summary>
+            DcNtppiEntailment = 2,
+            /// <summary>
+            /// RCC8DC(?F1,?F2) -> RCC8DC(?F2,?F1)
+            /// </summary>
+            DcSymmetryEntailment = 3,
+            /// <summary>
+            /// RCC8DC(?F1,?F2) ^ RCC8TPPI(?F2,?F3) -> RCC8DC(?F1,?F3)
+            /// </summary>
+            DcTppiEntailment = 4,
+            /// <summary>
+            /// RCC8EC(?F1,?F2) ^ RCC8EQ(?F2,?F3) -> RCC8EC(?F1,?F3)
+            /// </summary>
+            EcEqEntailment = 5,
+            /// <summary>
+            /// RCC8EC(?F1,?F2) ^ RCC8NTPPI(?F2,?F3) -> RCC8DC(?F1,?F3)
+            /// </summary>
+            EcNtppiEntailment = 6,
+            /// <summary>
+            /// RCC8EC(?F1,?F2) -> RCC8EC(?F2,?F1)
+            /// </summary>
+            EcSymmetryEntailment = 7,
+            /// <summary>
+            /// RCC8EQ(?F1,?F2) ^ RCC8DC(?F2,?F3) -> RCC8DC(?F1,?F3)
+            /// </summary>
+            EqDcEntailment = 8,
+            /// <summary>
+            /// RCC8EQ(?F1,?F2) ^ RCC8EC(?F2,?F3) -> RCC8EC(?F1,?F3)
+            /// </summary>
+            EqEcEntailment = 9,
+            /// <summary>
+            /// RCC8EQ(?F1,?F2) ^ RCC8EQ(?F2,?F3) -> RCC8EQ(?F1,?F3)
+            /// </summary>
+            EqEqEntailment = 10,
+            /// <summary>
+            /// RCC8EQ(?F1,?F2) ^ RCC8NTPP(?F2,?F3) -> RCC8NTPP(?F1,?F3)
+            /// </summary>
+            EqNtppEntailment = 11,
+            /// <summary>
+            /// RCC8EQ(?F1,?F2) ^ RCC8NTPPI(?F2,?F3) -> RCC8NTPPI(?F1,?F3)
+            /// </summary>
+            EqNtppiEntailment = 12,
+            /// <summary>
+            /// RCC8EQ(?F1,?F2) ^ RCC8PO(?F2,?F3) -> RCC8PO(?F1,?F3)
+            /// </summary>
+            EqPoEntailment = 13,
+            /// <summary>
+            /// RCC8EQ(?F1,?F2) -> RCC8EQ(?F2,?F1)
+            /// </summary>
+            EqSymmetryEntailment = 14,
+            /// <summary>
+            /// RCC8EQ(?F1,?F2) ^ RCC8TPP(?F2,?F3) -> RCC8TPP(?F1,?F3)
+            /// </summary>
+            EqTppEntailment = 15,
+            /// <summary>
+            /// RCC8EQ(?F1,?F2) ^ RCC8TPPI(?F2,?F3) -> RCC8TPPI(?F1,?F3)
+            /// </summary>
+            EqTppiEntailment = 16,
+            /// <summary>
+            /// RCC8NTPP(?F1,?F2) ^ RCC8DC(?F2,?F3) -> RCC8DC(?F1,?F3)
+            /// </summary>
+            NtppDcEntailment = 17,
+            /// <summary>
+            /// RCC8NTPP(?F1,?F2) ^ RCC8EC(?F2,?F3) -> RCC8DC(?F1,?F3)
+            /// </summary>
+            NtppEcEntailment = 18,
+            /// <summary>
+            /// RCC8NTPP(?F1,?F2) ^ RCC8EQ(?F2,?F3) -> RCC8NTPP(?F1,?F3)
+            /// </summary>
+            NtppEqEntailment = 19,
+            /// <summary>
+            /// RCC8NTPP(?F1,?F2) -> RCC8NTPPI(?F2,?F1)
+            /// </summary>
+            NtppInverseEntailment = 20,
+            /// <summary>
+            /// RCC8NTPP(?F1,?F2) ^ RCC8NTPP(?F2,?F3) -> RCC8NTPP(?F1,?F3)
+            /// </summary>
+            NtppNtppEntailment = 21,
+            /// <summary>
+            /// RCC8NTPP(?F1,?F2) ^ RCC8TPP(?F2,?F3) -> RCC8NTPP(?F1,?F3)
+            /// </summary>
+            NtppTppEntailment = 22,
+            /// <summary>
+            /// RCC8NTPPI(?F1,?F2) ^ RCC8EQ(?F2,?F3) -> RCC8NTPPI(?F1,?F3)
+            /// </summary>
+            NtppiEqEntailment = 23,
+            /// <summary>
+            /// RCC8NTPPI(?F1,?F2) -> RCC8NTPP(?F2,?F1)
+            /// </summary>
+            NtppiInverseEntailment = 24,
+            /// <summary>
+            /// RCC8NTPPI(?F1,?F2) ^ RCC8NTPPI(?F2,?F3) -> RCC8NTPPI(?F1,?F3)
+            /// </summary>
+            NtppiNtppiEntailment = 25,
+            /// <summary>
+            /// RCC8NTPPI(?F1,?F2) ^ RCC8TPPI(?F2,?F3) -> RCC8NTPPI(?F1,?F3)
+            /// </summary>
+            NtppiTppiEntailment = 26,
+            /// <summary>
+            /// RCC8PO(?F1,?F2) ^ RCC8EQ(?F2,?F3) -> RCC8PO(?F1,?F3)
+            /// </summary>
+            PoEqEntailment = 27,
+            /// <summary>
+            /// RCC8PO(?F1,?F2) -> RCC8PO(?F2,?F1)
+            /// </summary>
+            PoSymmetryEntailment = 28,
+            /// <summary>
+            /// RCC8TPP(?F1,?F2) ^ RCC8DC(?F2,?F3) -> RCC8DC(?F1,?F3)
+            /// </summary>
+            TppDcEntailment = 29,
+            /// <summary>
+            /// RCC8TPP(?F1,?F2) ^ RCC8EQ(?F2,?F3) -> RCC8TPP(?F1,?F3)
+            /// </summary>
+            TppEqEntailment = 30,
+            /// <summary>
+            /// RCC8TPP(?F1,?F2) -> RCC8TPPI(?F2,?F1)
+            /// </summary>
+            TppInverseEntailment = 31,
+            /// <summary>
+            /// RCC8TPP(?F1,?F2) ^ RCC8NTPP(?F2,?F3) -> RCC8NTPP(?F1,?F3)
+            /// </summary>
+            TppNtppEntailment = 32,
+            /// <summary>
+            /// RCC8TPPI(?F1,?F2) ^ RCC8EQ(?F2,?F3) -> RCC8TPPI(?F1,?F3)
+            /// </summary>
+            TppiEqEntailment = 33,
+            /// <summary>
+            /// RCC8TPPI(?F1,?F2) -> RCC8TPP(?F2,?F1)
+            /// </summary>
+            TppiInverseEntailment = 34,
+            /// <summary>
+            /// RCC8TPPI(?F1,?F2) ^ RCC8NTPPI(?F2,?F3) -> RCC8NTPPI(?F1,?F3)
+            /// </summary>
+            TppiNtppiEntailment = 35
+        }
+
+        /// <summary>
         /// Indicates the type of analysis requested for a spatial feature
         /// </summary>
         internal enum GeoAnalysis
