@@ -185,4 +185,4 @@ on the map, North Hill is touched by The Plain: True
 
 </div>
 
-The 2 inferences are the borders read backwards. The geometries settle what the relations leave open: the checks of [Spatial relations]({{ '/geo/relations/' | relative_url }}) answer on the shapes; once the surveyor draws the new plot they answer for it too. The [last chapter]({{ '/geo/distribution/' | relative_url }}) joins the shapes with the rest of the ontology.
+The 2 inferences are the borders read backwards. The geometries settle what the relations leave open: the checks of [Spatial relations]({{ '/geo/relations/' | relative_url }}) answer on the shapes; once the surveyor draws the new plot they answer for it too. The [next chapter]({{ '/geo/validator/' | relative_url }}) receives that drawing and holds it against the deed.
