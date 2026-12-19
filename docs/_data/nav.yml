@@ -27,6 +27,7 @@
     - { title: Measures and derived geometries, url: /geo/measures/, blurb: "Distances, lengths, areas, buffers, centroids, hulls and envelopes." }
     - { title: Spatial relations, url: /geo/relations/, blurb: "Near, north of, within, touching, crossing: how features stand to each other." }
     - { title: Spatial reasoning, url: /geo/reasoner/, blurb: "Deduce how regions stand to each other, before anyone draws them." }
+    - { title: Spatial validation, url: /geo/validator/, blurb: "Find the shapes no query can trust and the relations that contradict each other or the map." }
     - { title: Where grapes grow and wines go, url: /geo/distribution/, blurb: "The hectares of each grape and the bottles of each direction." }
 - group: Beyond
   pages:

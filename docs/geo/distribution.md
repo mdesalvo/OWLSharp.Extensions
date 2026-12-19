@@ -127,4 +127,4 @@ South: 222 bottles
 
 </div>
 
-The list of a direction holds subzones, vineyards and the van round as well, as the [previous chapter]({{ '/geo/relations/' | relative_url }}) shows; only the shops have sales, so the others drop out on their own. 2 bottles out of 3 go north, to Florence, Pisa, Bologna and Milan; the agent of the south has Siena and Rome.
+The list of a direction holds subzones, vineyards and the van round as well, as [Spatial relations]({{ '/geo/relations/' | relative_url }}) shows; only the shops have sales, so the others drop out on their own. 2 bottles out of 3 go north, to Florence, Pisa, Bologna and Milan; the agent of the south has Siena and Rome.
