@@ -21,6 +21,8 @@ using RDFSharp.Model;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
+using System.Text;
 using System.Threading.Tasks;
 using System.Xml;
 
@@ -91,6 +93,33 @@ public class TIMEHelperTest : TIMETestOntology
         Assert.HasCount(43, ontology.DataPropertyAxioms);
         Assert.HasCount(89, ontology.AssertionAxioms);
         Assert.HasCount(351, ontology.AnnotationAxioms);
+    }
+
+    [TestMethod]
+    public async Task ShouldInitializeTIMEOnGraphWithoutDeclarationsAsync()
+    {
+        RDFGraph graph = await RDFGraph.FromStreamAsync(RDFModelEnums.RDFFormats.Turtle, new MemoryStream(Encoding.UTF8.GetBytes("""
+            @prefix ex: <http://example.org/> .
+            @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+            @prefix owl: <http://www.w3.org/2002/07/owl#> .
+            @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+            @prefix time: <http://www.w3.org/2006/time#> .
+            ex:harvest time:hasTime ex:day .
+            ex:day a time:Instant ; time:inXSDDateTimeStamp "2025-09-20T08:00:00Z"^^xsd:dateTimeStamp .
+            """)));
+        OWLOntology ontology = await graph.InitializeTIMEAsync();
+
+        //The instant is read by the getters, which need its type, its link to the feature and its date
+        List<TIMEEntity> harvestTimes = ontology.GetTemporalFeature(new RDFResource("http://example.org/harvest"));
+        Assert.HasCount(1, harvestTimes);
+        Assert.AreEqual(new DateTime(2025, 9, 20, 8, 0, 0, DateTimeKind.Utc), ((TIMEInstant)harvestTimes[0]).DateTime);
+
+        //The imports keep a later initialization from bringing the T-BOX twice
+        await ontology.InitializeTIMEAsync();
+        Assert.HasCount(3, ontology.Imports);
+        Assert.HasCount(128, ontology.ObjectPropertyAxioms);
+
+        Assert.IsNull(await ((RDFGraph)null).InitializeTIMEAsync());
     }
 
     [TestMethod]
