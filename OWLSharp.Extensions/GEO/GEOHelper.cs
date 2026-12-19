@@ -16,6 +16,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -53,7 +54,7 @@ namespace OWLSharp.Extensions.GEO
 
         #region Helper (Initializer, Declarer, Getter)
         /// <summary>
-        /// Imports the GeoSPARQL and Simple Features T-BOX into the working ontology from the copies embedded in this library
+        /// Imports the GeoSPARQL, Simple Features and W3C Basic Geo T-BOX into the working ontology from the copies embedded in this library
         /// </summary>
         /// <param name="ontology">The ontology opting in to GeoSPARQL support</param>
         public static async Task InitializeGEOAsync(this OWLOntology ontology)
@@ -1278,17 +1279,25 @@ namespace OWLSharp.Extensions.GEO
             //The geometries of every feature come from one reading of the ontology, instead of one reading per feature
             GEOGeometryReader geometryReader = new GEOGeometryReader(ontology);
 
-            //A requested feature is read alone, provided the ontology declares it a geosparql:Feature
+            //A spatial thing of the W3C vocabulary is a feature too: its points are asked for by name, since the T-BOX making them spatial things may be missing
+            List<OWLClass> featureClasses = new List<OWLClass>
+            {
+                RDFVocabulary.GEOSPARQL.FEATURE.ToEntity<OWLClass>(),
+                RDFVocabulary.GEO.SPATIAL_THING.ToEntity<OWLClass>(),
+                RDFVocabulary.GEO.POINT.ToEntity<OWLClass>()
+            };
+
+            //A requested feature is read alone, provided the ontology declares it a feature
             if (featureIRI != null
-                 && ontology.CheckIsIndividualOf(RDFVocabulary.GEOSPARQL.FEATURE.ToEntity<OWLClass>(), featureIRI.ToEntity<OWLNamedIndividual>()))
+                 && featureClasses.Any(featureClass => ontology.CheckIsIndividualOf(featureClass, featureIRI.ToEntity<OWLNamedIndividual>())))
             {
                 AddGeometriesOfFeature(featureIRI);
             }
 
-            //Otherwise every geosparql:Feature of the ontology is read, as the spatial queries compare a feature with all the others
+            //Otherwise every feature of the ontology is read, as the spatial queries compare a feature with all the others
             else
             {
-                foreach (OWLIndividualExpression featureIdv in ontology.GetIndividualsOf(RDFVocabulary.GEOSPARQL.FEATURE.ToEntity<OWLClass>()))
+                foreach (OWLIndividualExpression featureIdv in featureClasses.SelectMany(featureClass => ontology.GetIndividualsOf(featureClass)))
                     AddGeometriesOfFeature(featureIdv.GetIRI());
             }
 
@@ -1298,10 +1307,13 @@ namespace OWLSharp.Extensions.GEO
             #region Utilities
             void AddGeometriesOfFeature(RDFResource featureIdvIRI)
             {
-                //The feature gets its entry even without geometries, so that the caller knows it was found
+                //A feature typed with both vocabularies comes twice: its geometries are read the first time
                 string featureIRIString = featureIdvIRI.ToString();
-                if (!featuresWithGeometry.ContainsKey(featureIRIString))
-                    featuresWithGeometry.Add(featureIRIString, new List<Geometry>());
+                if (featuresWithGeometry.ContainsKey(featureIRIString))
+                    return;
+
+                //The feature gets its entry even without geometries, so that the caller knows it was found
+                featuresWithGeometry.Add(featureIRIString, new List<Geometry>());
 
                 //The default geometry comes first: the queries that read one geometry per feature take it
                 Geometry defaultGeometry = geometryReader.GetDefaultGeometry(featureIdvIRI);
@@ -1330,6 +1342,10 @@ namespace OWLSharp.Extensions.GEO
             //The geometries each feature names through geo:hasGeometry or its sub-properties (geo:hasCentroid, geo:hasBoundingBox, ...), by feature
             private readonly ILookup<RDFResource, RDFResource> secondaryGeometries;
 
+            //The W3C coordinates (geo:lat, geo:long) of the features, by feature: the asserted ones first, then the annotated ones
+            private readonly ILookup<RDFResource, string> latitudes;
+            private readonly ILookup<RDFResource, string> longitudes;
+
             //The WKT serializations of the geometries, by geometry
             private readonly ILookup<long, OWLDataPropertyAssertion> wktSerializations;
 
@@ -1354,6 +1370,10 @@ namespace OWLSharp.Extensions.GEO
                 //GeoSPARQL 1.1 and 1.0 name the default geometry with 2 properties: both give it, the one of 1.1 first
                 defaultGeometries = IndexGeometriesByFeature(RDFVocabulary.GEOSPARQL.HAS_DEFAULT_GEOMETRY, RDFVocabulary.GEOSPARQL.DEFAULT_GEOMETRY);
                 secondaryGeometries = IndexGeometriesByFeature(RDFVocabulary.GEOSPARQL.HAS_GEOMETRY);
+
+                //The W3C vocabulary gives a feature its coordinates with no geometry in between
+                latitudes = IndexCoordinatesByFeature(RDFVocabulary.GEO.LAT);
+                longitudes = IndexCoordinatesByFeature(RDFVocabulary.GEO.LONG);
 
                 //A geometry carries its serializations as literals of geosparql:asWKT and geosparql:asGML
                 wktSerializations = knowledgeContext.GetDataAssertions(RDFVocabulary.GEOSPARQL.AS_WKT.ToEntity<OWLDataProperty>())
@@ -1382,7 +1402,7 @@ namespace OWLSharp.Extensions.GEO
             }
 
             /// <summary>
-            /// Gives the secondary WGS84 geometries of the given feature.
+            /// Gives the secondary WGS84 geometries of the given feature: its W3C position when GeoSPARQL gives it no readable geometry.
             /// </summary>
             /// <exception cref="OWLException"></exception>
             internal List<Geometry> GetSecondaryGeometries(RDFResource featureUri)
@@ -1392,8 +1412,42 @@ namespace OWLSharp.Extensions.GEO
                 List<Geometry> otherGeometries = ReadGeometries(featureUri, secondaryGeometries);
                 otherGeometries.RemoveAll(geometry => defaultGeometryIDs.Contains(new RDFResource((string)geometry.UserData).PatternMemberID));
 
+                //A feature without a readable GeoSPARQL geometry, not even a default one, still lies where its W3C coordinates say
+                if (otherGeometries.Count == 0)
+                {
+                    //The position is looked up first: most features have none, so their default geometry is not read again
+                    Point position = GetPosition(featureUri);
+                    if (position != null && GetDefaultGeometry(featureUri) == null)
+                        otherGeometries.Add(position);
+                }
+
                 //The other geometries go to the query in the order the feature names them
                 return otherGeometries;
+            }
+
+            /// <summary>
+            /// Gives the WGS84 point of the W3C coordinates of the given feature: null when they are missing or unreadable.
+            /// </summary>
+            private Point GetPosition(RDFResource featureUri)
+            {
+                //An asserted coordinate comes before an annotated one, which serves when there is nothing better
+                string latitude = latitudes[featureUri].FirstOrDefault();
+                string longitude = longitudes[featureUri].FirstOrDefault();
+                if (latitude == null && longitude == null)
+                    return null;
+
+                //The vocabulary asks for decimal degrees but for no datatype, so the number is read from the text of the literal
+                if (double.TryParse(latitude, NumberStyles.Float, CultureInfo.InvariantCulture, out double latitudeDegrees)
+                     && double.TryParse(longitude, NumberStyles.Float, CultureInfo.InvariantCulture, out double longitudeDegrees)
+                     && Math.Abs(latitudeDegrees) <= 90 && Math.Abs(longitudeDegrees) <= 180)
+                {
+                    //No geometry individual holds the point: it takes the name of the feature itself
+                    return new Point(longitudeDegrees, latitudeDegrees) { SRID = 4326, UserData = featureUri.ToString() };
+                }
+
+                //Half a position, a text or degrees out of range place nothing: the coordinates count as absent, as an unreadable geometry does
+                OWLEvents.RaiseWarning($"Cannot analyze position of '{featureUri}' because its W3C coordinates (latitude '{latitude}', longitude '{longitude}') are not WGS84 degrees: it is ignored");
+                return null;
             }
 
             /// <summary>
@@ -1446,6 +1500,18 @@ namespace OWLSharp.Extensions.GEO
                 //The geometries go to the spatial query in the order the feature names them
                 return featureGeometries;
             }
+
+            /// <summary>
+            /// Indexes by feature the values of the given W3C coordinate, the asserted ones before the annotated ones.
+            /// </summary>
+            private ILookup<RDFResource, string> IndexCoordinatesByFeature(RDFResource coordinateProperty)
+                //The vocabulary is published without the kind of its properties, so some ontologies declare them as annotations
+                => knowledgeContext.GetDataAssertions(new OWLDataProperty(coordinateProperty))
+                    .Select(asn => (Feature: asn.IndividualExpression.GetIRI(), Coordinate: asn.Literal.Value))
+                    .Concat(knowledgeContext.Ontology.AnnotationAxioms.OfType<OWLAnnotationAssertion>()
+                        .Where(asn => asn.ValueLiteral != null && asn.AnnotationProperty.GetIRI().Equals(coordinateProperty))
+                        .Select(asn => (Feature: new RDFResource(asn.SubjectIRI), Coordinate: asn.ValueLiteral.Value)))
+                    .ToLookup(position => position.Feature, position => position.Coordinate);
 
             /// <summary>
             /// Indexes by feature the geometries named through the given properties, their sub-properties and their equivalent properties.
@@ -1623,14 +1689,17 @@ namespace OWLSharp.Extensions.GEO
         //the same graph. GEOF is not embedded: its published file is a SKOS registry of functions, without any OWL axiom
         private static readonly Lazy<Task<(string[] ImportIRIs, OWLOntology Ontology)[]>> EmbeddedOntologiesLazy = new Lazy<Task<(string[] ImportIRIs, OWLOntology Ontology)[]>>(async () =>
         {
-            //The single ontology handed to every initialization, with the two imports it stands for
+            //The ontologies handed to every initialization, with the imports they stand for
             return new (string[] ImportIRIs, OWLOntology Ontology)[]
             {
                 (new[] { RDFVocabulary.GEOSPARQL.DEREFERENCE_URI, RDFVocabulary.GEOSPARQL.SF.DEREFERENCE_URI },
-                 await OWLOntology.FromRDFGraphAsync(await (await ReadEmbeddedGraphAsync("geosparql.ttl")).UnionWithAsync(await ReadEmbeddedGraphAsync("sf.ttl"))))
+                 await OWLOntology.FromRDFGraphAsync(await (await ReadEmbeddedGraphAsync("geosparql.ttl")).UnionWithAsync(await ReadEmbeddedGraphAsync("sf.ttl")))),
+
+                //The W3C vocabulary comes as an import of its own: an ontology that already has GeoSPARQL still gets it
+                (new[] { RDFVocabulary.GEO.DEREFERENCE_URI }, await OWLOntology.FromRDFGraphAsync(await ReadEmbeddedGraphAsync("wgs84_pos.ttl")))
             };
 
-            //Parses a Turtle copy embedded under the logical name fixed in the csproj, byte-identical to the published file
+            //Parses a Turtle file embedded under the logical name fixed in the csproj
             async Task<RDFGraph> ReadEmbeddedGraphAsync(string resourceFileName)
             {
                 //The resource exists by construction: the build embeds every file of GEO/Ontologies under this name

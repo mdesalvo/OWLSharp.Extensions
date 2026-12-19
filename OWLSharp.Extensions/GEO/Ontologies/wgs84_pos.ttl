@@ -1,0 +1,54 @@
+# OWL 2 translation of the W3C Basic Geo (WGS84 lat/long) vocabulary, which is published in RDFS.
+# Copyright (c) 2023 W3C(R). This software or document includes material copied from or derived from
+# "WGS84 Geo Positioning: an RDF vocabulary", http://www.w3.org/2003/01/geo/wgs84_pos
+# The differences from the published vocabulary are listed in THIRD-PARTY-NOTICES.md
+
+PREFIX dcterms: <http://purl.org/dc/terms/>
+PREFIX owl: <http://www.w3.org/2002/07/owl#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX wgs84: <http://www.w3.org/2003/01/geo/wgs84_pos#>
+
+<http://www.w3.org/2003/01/geo/wgs84_pos#>
+    a owl:Ontology ;
+    dcterms:title "WGS84 Geo Positioning: an RDF vocabulary (OWL 2 translation)" ;
+    dcterms:source <http://www.w3.org/2003/01/geo/wgs84_pos> .
+
+wgs84:SpatialThing
+    a owl:Class ;
+    rdfs:label "SpatialThing" ;
+    rdfs:comment "Anything with spatial extent, i.e. size, shape, or position. e.g. people, places, bowling balls, as well as abstract areas like cubes." .
+
+wgs84:Point
+    a owl:Class ;
+    rdfs:subClassOf wgs84:SpatialThing ;
+    rdfs:label "point" ;
+    rdfs:comment "A point, typically described using a coordinate system relative to Earth, such as WGS84." .
+
+wgs84:location
+    a owl:ObjectProperty ;
+    rdfs:range wgs84:SpatialThing ;
+    rdfs:label "location" ;
+    rdfs:comment "The relation between something and the point, or other geometrical thing in space, where it is." .
+
+wgs84:lat
+    a owl:DatatypeProperty ;
+    rdfs:domain wgs84:SpatialThing ;
+    rdfs:label "latitude" ;
+    rdfs:comment "The WGS84 latitude of a SpatialThing (decimal degrees)." .
+
+wgs84:long
+    a owl:DatatypeProperty ;
+    rdfs:domain wgs84:SpatialThing ;
+    rdfs:label "longitude" ;
+    rdfs:comment "The WGS84 longitude of a SpatialThing (decimal degrees)." .
+
+wgs84:alt
+    a owl:DatatypeProperty ;
+    rdfs:domain wgs84:SpatialThing ;
+    rdfs:label "altitude" ;
+    rdfs:comment "The WGS84 altitude of a SpatialThing (decimal meters above the local reference ellipsoid)." .
+
+wgs84:lat_long
+    a owl:DatatypeProperty ;
+    rdfs:label "lat/long" ;
+    rdfs:comment "A comma-separated representation of a latitude, longitude coordinate." .

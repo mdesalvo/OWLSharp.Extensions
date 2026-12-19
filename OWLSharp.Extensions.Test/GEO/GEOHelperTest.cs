@@ -36,15 +36,16 @@ public class GEOHelperTest
         OWLOntology ontology = new OWLOntology();
         await ontology.InitializeGEOAsync();
 
-        Assert.HasCount(2, ontology.Imports);
+        Assert.HasCount(3, ontology.Imports);
         Assert.IsTrue(ontology.Imports.Any(import => string.Equals(import.IRI, RDFVocabulary.GEOSPARQL.DEREFERENCE_URI, StringComparison.Ordinal)));
         Assert.IsTrue(ontology.Imports.Any(import => string.Equals(import.IRI, RDFVocabulary.GEOSPARQL.SF.DEREFERENCE_URI, StringComparison.Ordinal)));
-        Assert.HasCount(85, ontology.DeclarationAxioms);
-        Assert.HasCount(25, ontology.ClassAxioms);
-        Assert.HasCount(85, ontology.ObjectPropertyAxioms);
-        Assert.HasCount(45, ontology.DataPropertyAxioms);
+        Assert.IsTrue(ontology.Imports.Any(import => string.Equals(import.IRI, RDFVocabulary.GEO.DEREFERENCE_URI, StringComparison.Ordinal)));
+        Assert.HasCount(92, ontology.DeclarationAxioms);
+        Assert.HasCount(26, ontology.ClassAxioms);
+        Assert.HasCount(86, ontology.ObjectPropertyAxioms);
+        Assert.HasCount(48, ontology.DataPropertyAxioms);
         Assert.HasCount(0, ontology.AssertionAxioms);
-        Assert.HasCount(221, ontology.AnnotationAxioms);
+        Assert.HasCount(235, ontology.AnnotationAxioms);
 
         Assert.IsTrue(ontology.DeclarationAxioms.TrueForAll(axiom => axiom.IsImport));
         Assert.IsTrue(ontology.ClassAxioms.TrueForAll(axiom => axiom.IsImport));
@@ -73,13 +74,13 @@ public class GEOHelperTest
         await ontology.InitializeGEOAsync();
         await ontology.InitializeGEOAsync();
 
-        Assert.HasCount(2, ontology.Imports);
-        Assert.HasCount(85, ontology.DeclarationAxioms);
-        Assert.HasCount(25, ontology.ClassAxioms);
-        Assert.HasCount(85, ontology.ObjectPropertyAxioms);
-        Assert.HasCount(45, ontology.DataPropertyAxioms);
+        Assert.HasCount(3, ontology.Imports);
+        Assert.HasCount(92, ontology.DeclarationAxioms);
+        Assert.HasCount(26, ontology.ClassAxioms);
+        Assert.HasCount(86, ontology.ObjectPropertyAxioms);
+        Assert.HasCount(48, ontology.DataPropertyAxioms);
         Assert.HasCount(0, ontology.AssertionAxioms);
-        Assert.HasCount(221, ontology.AnnotationAxioms);
+        Assert.HasCount(235, ontology.AnnotationAxioms);
     }
 
     [TestMethod]
@@ -87,9 +88,10 @@ public class GEOHelperTest
     {
         OWLOntology ontology = new OWLOntology();
         ontology.Imports.Add(new OWLImport(new RDFResource(RDFVocabulary.GEOSPARQL.SF.DEREFERENCE_URI)));
+        ontology.Imports.Add(new OWLImport(new RDFResource(RDFVocabulary.GEO.DEREFERENCE_URI)));
         await ontology.InitializeGEOAsync();
 
-        Assert.HasCount(1, ontology.Imports);
+        Assert.HasCount(2, ontology.Imports);
         Assert.IsEmpty(ontology.DeclarationAxioms);
         Assert.IsEmpty(ontology.ClassAxioms);
         Assert.IsEmpty(ontology.ObjectPropertyAxioms);
@@ -106,6 +108,98 @@ public class GEOHelperTest
         RDFGraph graph = await ontology.ToRDFGraphAsync();
 
         Assert.AreEqual(0, graph[s: RDFVocabulary.GEOSPARQL.FEATURE].TriplesCount);
+    }
+
+    [TestMethod]
+    [DataRow("http://www.w3.org/2003/01/geo/wgs84_pos#SpatialThing")]
+    [DataRow("http://www.w3.org/2003/01/geo/wgs84_pos#Point")]
+    [DataRow("http://www.opengis.net/ont/geosparql#Feature")]
+    public async Task ShouldReadW3CPositionFromDataAssertions(string featureClass)
+    {
+        //The classes are recognized without the T-BOX, the latitude and the longitude whatever their datatype
+        OWLNamedIndividual siena = new OWLNamedIndividual(new RDFResource("ex:Siena"));
+        OWLOntology ontology = new OWLOntology();
+        ontology.DeclareAssertionAxiom(new OWLClassAssertion(new OWLClass(new RDFResource(featureClass)), siena));
+        ontology.DeclareAssertionAxiom(new OWLDataPropertyAssertion(new OWLDataProperty(RDFVocabulary.GEO.LAT), siena, new OWLLiteral(new RDFTypedLiteral("43.3188", RDFModelEnums.RDFDatatypes.XSD_FLOAT))));
+        ontology.DeclareAssertionAxiom(new OWLDataPropertyAssertion(new OWLDataProperty(RDFVocabulary.GEO.LONG), siena, new OWLLiteral(new RDFPlainLiteral("11.3308"))));
+
+        GEOEntity position = (await ontology.GetSpatialFeatureAsync(siena)).Single();
+
+        Assert.IsInstanceOfType<GEOPoint>(position);
+        Assert.AreEqual("ex:Siena", position.ToString());
+        Assert.AreEqual("POINT (11.3308 43.3188)", position.ToWKT());
+    }
+
+    [TestMethod]
+    public async Task ShouldReadW3CPositionFromAnnotationsWhenNotAsserted()
+    {
+        //The longitude is only annotated, while the annotated latitude gives way to the asserted one
+        OWLNamedIndividual siena = new OWLNamedIndividual(new RDFResource("ex:Siena"));
+        OWLOntology ontology = new OWLOntology();
+        await ontology.InitializeGEOAsync();
+        ontology.DeclareAssertionAxiom(new OWLClassAssertion(new OWLClass(RDFVocabulary.GEO.SPATIAL_THING), siena));
+        ontology.DeclareAnnotationAxiom(new OWLAnnotationAssertion(new OWLAnnotationProperty(RDFVocabulary.GEO.LAT), siena.GetIRI(), new OWLLiteral(new RDFPlainLiteral("50"))));
+        ontology.DeclareAnnotationAxiom(new OWLAnnotationAssertion(new OWLAnnotationProperty(RDFVocabulary.GEO.LONG), siena.GetIRI(), new OWLLiteral(new RDFPlainLiteral("11.3308"))));
+        ontology.DeclareAssertionAxiom(new OWLDataPropertyAssertion(new OWLDataProperty(RDFVocabulary.GEO.LAT), siena, new OWLLiteral(new RDFPlainLiteral("43.3188"))));
+
+        Assert.AreEqual("POINT (11.3308 43.3188)", (await ontology.GetSpatialFeatureAsync(siena)).Single().ToWKT());
+    }
+
+    [TestMethod]
+    [DataRow("43", null)]
+    [DataRow(null, "11")]
+    [DataRow("north", "11")]
+    [DataRow("111", "43")]
+    [DataRow("43", "NaN")]
+    public async Task ShouldIgnoreUnreadableW3CPosition(string latitude, string longitude)
+    {
+        OWLNamedIndividual siena = new OWLNamedIndividual(new RDFResource("ex:Siena"));
+        OWLOntology ontology = new OWLOntology();
+        ontology.DeclareAssertionAxiom(new OWLClassAssertion(new OWLClass(RDFVocabulary.GEO.SPATIAL_THING), siena));
+        if (latitude != null)
+            ontology.DeclareAssertionAxiom(new OWLDataPropertyAssertion(new OWLDataProperty(RDFVocabulary.GEO.LAT), siena, new OWLLiteral(new RDFPlainLiteral(latitude))));
+        if (longitude != null)
+            ontology.DeclareAssertionAxiom(new OWLDataPropertyAssertion(new OWLDataProperty(RDFVocabulary.GEO.LONG), siena, new OWLLiteral(new RDFPlainLiteral(longitude))));
+
+        Assert.IsEmpty(await ontology.GetSpatialFeatureAsync(siena));
+    }
+
+    [TestMethod]
+    [DataRow("POINT(12 44)", "POINT (12 44)")]
+    [DataRow("SRID=3857;POINT(1 1)", "POINT (11 43)")] //an unreadable geometry leaves the feature to its W3C position
+    public async Task ShouldUseW3CPositionOnlyWithoutGeoSPARQLGeometry(string wkt, string expectedWkt)
+    {
+        //The feature is typed with both vocabularies, yet it is read once
+        OWLNamedIndividual siena = new OWLNamedIndividual(new RDFResource("ex:Siena"));
+        OWLOntology ontology = new OWLOntology();
+        ontology.DeclareAssertionAxiom(new OWLClassAssertion(new OWLClass(RDFVocabulary.GEOSPARQL.FEATURE), siena));
+        ontology.DeclareAssertionAxiom(new OWLClassAssertion(new OWLClass(RDFVocabulary.GEO.SPATIAL_THING), siena));
+        ontology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(new OWLObjectProperty(RDFVocabulary.GEOSPARQL.HAS_DEFAULT_GEOMETRY), siena, new OWLNamedIndividual(new RDFResource("ex:SienaGeom"))));
+        ontology.DeclareAssertionAxiom(new OWLDataPropertyAssertion(new OWLDataProperty(RDFVocabulary.GEOSPARQL.AS_WKT), new OWLNamedIndividual(new RDFResource("ex:SienaGeom")), new OWLLiteral(new RDFTypedLiteral(wkt, RDFModelEnums.RDFDatatypes.GEOSPARQL_WKT))));
+        ontology.DeclareAssertionAxiom(new OWLDataPropertyAssertion(new OWLDataProperty(RDFVocabulary.GEO.LAT), siena, new OWLLiteral(new RDFPlainLiteral("43"))));
+        ontology.DeclareAssertionAxiom(new OWLDataPropertyAssertion(new OWLDataProperty(RDFVocabulary.GEO.LONG), siena, new OWLLiteral(new RDFPlainLiteral("11"))));
+
+        Assert.AreEqual(expectedWkt, (await ontology.GetSpatialFeatureAsync(siena)).Single().ToWKT());
+        Assert.HasCount(1, (await ontology.GetFeaturesWithGeometriesAsync())["ex:Siena"]);
+    }
+
+    [TestMethod]
+    public async Task ShouldAnalyzeW3CPositionsTogetherWithGeoSPARQLFeatures()
+    {
+        OWLNamedIndividual siena = new OWLNamedIndividual(new RDFResource("ex:Siena"));
+        OWLNamedIndividual florence = new OWLNamedIndividual(new RDFResource("ex:Florence"));
+        OWLNamedIndividual tuscany = new OWLNamedIndividual(new RDFResource("ex:Tuscany"));
+        OWLOntology ontology = new OWLOntology();
+        ontology.DeclareAssertionAxiom(new OWLClassAssertion(new OWLClass(RDFVocabulary.GEO.SPATIAL_THING), siena));
+        ontology.DeclareAssertionAxiom(new OWLDataPropertyAssertion(new OWLDataProperty(RDFVocabulary.GEO.LAT), siena, new OWLLiteral(new RDFPlainLiteral("43.3188"))));
+        ontology.DeclareAssertionAxiom(new OWLDataPropertyAssertion(new OWLDataProperty(RDFVocabulary.GEO.LONG), siena, new OWLLiteral(new RDFPlainLiteral("11.3308"))));
+        ontology.DeclarePointFeature(florence, new GEOPoint(new RDFResource("ex:FlorenceGeom"), (11.2558, 43.7696)));
+        ontology.DeclareAreaFeature(tuscany, new GEOArea(new RDFResource("ex:TuscanyGeom"), [(10, 42), (12, 42), (12, 44), (10, 44)]));
+
+        Assert.AreEqual(50.5, (await GEOHelper.GetDistanceBetweenFeaturesAsync(ontology, siena, florence)).Value / 1000, 0.5);
+        Assert.IsTrue(await GEOHelper.CheckIsWithinAsync(ontology, siena, tuscany));
+        Assert.IsTrue((await GEOHelper.GetFeaturesNearBy(ontology, florence, 60000)).Any(feature => feature.GetIRI().Equals(siena.GetIRI())));
+        Assert.IsTrue((await GEOHelper.GetFeaturesDirectionAsync(ontology, siena, GEOEnums.GeoDirections.North)).Any(feature => feature.GetIRI().Equals(florence.GetIRI())));
     }
 
     [TestMethod]
