@@ -1209,6 +1209,12 @@ namespace OWLSharp.Extensions.GEO
                 case GEOEnums.GeoSpatialRelation.Contains: return lazFrom.Contains(lazTo);
                 case GEOEnums.GeoSpatialRelation.CoveredBy: return lazFrom.CoveredBy(lazTo);
                 case GEOEnums.GeoSpatialRelation.Covers: return lazFrom.Covers(lazTo);
+                //The Egenhofer relations split containment by the contact of the borders, which the Simple Features ones leave out: GeoSPARQL gives their DE-9IM patterns
+                case GEOEnums.GeoSpatialRelation.EgenhoferContains: return lazFrom.Relate(lazTo, "T*TFF*FF*");
+                case GEOEnums.GeoSpatialRelation.EgenhoferCoveredBy: return lazFrom.Relate(lazTo, "TFF*TFT**");
+                case GEOEnums.GeoSpatialRelation.EgenhoferCovers: return lazFrom.Relate(lazTo, "T*TFT*FF*");
+                case GEOEnums.GeoSpatialRelation.EgenhoferInside: return lazFrom.Relate(lazTo, "TFF*FFT**");
+                case GEOEnums.GeoSpatialRelation.EgenhoferOverlap: return lazFrom.Relate(lazTo, "T*T***T**");
                 default: return false;
             }
         }
@@ -1313,16 +1319,16 @@ namespace OWLSharp.Extensions.GEO
         /// <summary>
         /// Reads the WGS84 geometries of the features from one reading of the ontology, shared by a whole spatial query.
         /// </summary>
-        private sealed class GEOGeometryReader
+        internal sealed class GEOGeometryReader
         {
             //The assertions of the ontology indexed by property, so that each lookup below reads only the properties of geometries
             private readonly OWLKnowledgeContext knowledgeContext;
 
             //The geometries each feature names as its default one (geo:hasDefaultGeometry of 1.1, geo:defaultGeometry of 1.0), by feature
-            private readonly ILookup<long, RDFResource> defaultGeometries;
+            internal readonly ILookup<RDFResource, RDFResource> defaultGeometries;
 
             //The geometries each feature names through geo:hasGeometry or its sub-properties (geo:hasCentroid, geo:hasBoundingBox, ...), by feature
-            private readonly ILookup<long, RDFResource> secondaryGeometries;
+            private readonly ILookup<RDFResource, RDFResource> secondaryGeometries;
 
             //The WKT serializations of the geometries, by geometry
             private readonly ILookup<long, OWLDataPropertyAssertion> wktSerializations;
@@ -1334,9 +1340,16 @@ namespace OWLSharp.Extensions.GEO
             /// Indexes the geometries of the features of the given ontology with their serializations.
             /// </summary>
             internal GEOGeometryReader(OWLOntology ontology)
-            {
                 //The assertions are read once, indexed by property: a query on every feature touches only the properties of geometries
-                knowledgeContext = new OWLKnowledgeContext(ontology);
+                : this(new OWLKnowledgeContext(ontology)) { }
+
+            /// <summary>
+            /// Indexes the geometries of the features known to the given context with their serializations.
+            /// </summary>
+            internal GEOGeometryReader(OWLKnowledgeContext knowledgeContext)
+            {
+                //The rules of the validator hand over the reading of the assertions they already share
+                this.knowledgeContext = knowledgeContext;
 
                 //GeoSPARQL 1.1 and 1.0 name the default geometry with 2 properties: both give it, the one of 1.1 first
                 defaultGeometries = IndexGeometriesByFeature(RDFVocabulary.GEOSPARQL.HAS_DEFAULT_GEOMETRY, RDFVocabulary.GEOSPARQL.DEFAULT_GEOMETRY);
@@ -1375,7 +1388,7 @@ namespace OWLSharp.Extensions.GEO
             internal List<Geometry> GetSecondaryGeometries(RDFResource featureUri)
             {
                 //The default geometries are geometries of the feature too (their properties are sub-properties of geo:hasGeometry): they are not counted twice
-                HashSet<long> defaultGeometryIDs = new HashSet<long>(defaultGeometries[featureUri.PatternMemberID].Select(geometryUri => geometryUri.PatternMemberID));
+                HashSet<long> defaultGeometryIDs = new HashSet<long>(defaultGeometries[featureUri].Select(geometryUri => geometryUri.PatternMemberID));
                 List<Geometry> otherGeometries = ReadGeometries(featureUri, secondaryGeometries);
                 otherGeometries.RemoveAll(geometry => defaultGeometryIDs.Contains(new RDFResource((string)geometry.UserData).PatternMemberID));
 
@@ -1387,13 +1400,13 @@ namespace OWLSharp.Extensions.GEO
             /// Gives the WGS84 geometries the given feature names in the given lookup, preferring WKT over GML serializations.
             /// </summary>
             /// <exception cref="OWLException"></exception>
-            private List<Geometry> ReadGeometries(RDFResource featureUri, ILookup<long, RDFResource> geometriesByFeature)
+            private List<Geometry> ReadGeometries(RDFResource featureUri, ILookup<RDFResource, RDFResource> geometriesByFeature)
             {
                 //The geometries read for the feature, each one tagged with its IRI
                 List<Geometry> featureGeometries = new List<Geometry>();
 
                 //A feature naming no geometry through this property has nothing to measure
-                List<RDFResource> geometryUris = geometriesByFeature[featureUri.PatternMemberID].ToList();
+                List<RDFResource> geometryUris = geometriesByFeature[featureUri].ToList();
                 if (geometryUris.Count == 0)
                     return featureGeometries;
 
@@ -1437,7 +1450,7 @@ namespace OWLSharp.Extensions.GEO
             /// <summary>
             /// Indexes by feature the geometries named through the given properties, their sub-properties and their equivalent properties.
             /// </summary>
-            private ILookup<long, RDFResource> IndexGeometriesByFeature(params RDFResource[] geometryProperties)
+            private ILookup<RDFResource, RDFResource> IndexGeometriesByFeature(params RDFResource[] geometryProperties)
             {
                 //The pairs of feature and geometry, each pair once however many properties state it
                 List<RDFResource[]> featureGeometryPairs = new List<RDFResource[]>();
@@ -1462,7 +1475,7 @@ namespace OWLSharp.Extensions.GEO
                 }
 
                 //The geometries of a feature keep the order of the properties, then of the assertions
-                return featureGeometryPairs.ToLookup(pair => pair[0].PatternMemberID, pair => pair[1]);
+                return featureGeometryPairs.ToLookup(pair => pair[0], pair => pair[1]);
             }
         }
 

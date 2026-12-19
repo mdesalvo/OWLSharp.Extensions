@@ -208,6 +208,45 @@ namespace OWLSharp.Extensions.GEO
         }
 
         /// <summary>
+        /// GEOValidatorRules represents an enumeration for supported GeoSPARQL validator rules
+        /// </summary>
+        public enum GEOValidatorRules
+        {
+            /// <summary>
+            /// A feature should have one default geometry: the spatial queries read the first one and ignore the others
+            /// </summary>
+            DefaultGeometryAnalysis = 1,
+            /// <summary>
+            /// Two features should not be related by 2 Egenhofer relations (geo:eh*): each one excludes all the others
+            /// </summary>
+            EgenhoferRelationAnalysis = 2,
+            /// <summary>
+            /// The serializations of a geometry (geo:asWKT, geo:asGML) should describe the same shape
+            /// </summary>
+            GeometryMismatchAnalysis = 3,
+            /// <summary>
+            /// Two features should not be related by a relation that their default geometries contradict
+            /// </summary>
+            GeometryRelationAnalysis = 4,
+            /// <summary>
+            /// The serializations of a geometry (geo:asWKT, geo:asGML) should be readable as WGS84 coordinates
+            /// </summary>
+            GeometrySerializationAnalysis = 5,
+            /// <summary>
+            /// A geometry should be topologically valid: no self-intersecting area, no hole outside its shell
+            /// </summary>
+            GeometryValidityAnalysis = 6,
+            /// <summary>
+            /// Two features should not be related by 2 RCC8 relations (geo:rcc8*): each one excludes all the others
+            /// </summary>
+            RCC8RelationAnalysis = 7,
+            /// <summary>
+            /// Two features should not be related by 2 Simple Features relations (geo:sf*) that exclude each other
+            /// </summary>
+            SimpleFeaturesRelationAnalysis = 8
+        }
+
+        /// <summary>
         /// Indicates the type of analysis requested for a spatial feature
         /// </summary>
         internal enum GeoAnalysis
@@ -233,7 +272,12 @@ namespace OWLSharp.Extensions.GEO
             Within = 7,
             Contains = 8,
             CoveredBy = 9,
-            Covers = 10
+            Covers = 10,
+            EgenhoferContains = 11,
+            EgenhoferCoveredBy = 12,
+            EgenhoferCovers = 13,
+            EgenhoferInside = 14,
+            EgenhoferOverlap = 15
         }
     }
 }
