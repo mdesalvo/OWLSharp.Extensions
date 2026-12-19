@@ -19,12 +19,13 @@ using OWLSharp.Validator;
 using RDFSharp.Model;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace OWLSharp.Extensions.GEO
 {
     /// <summary>
-    /// Flags the serializations of geometries that the spatial queries cannot read.
+    /// Flags the serializations of geometries and the W3C coordinates that the spatial queries cannot read.
     /// </summary>
     internal static class GEOGeometrySerializationAnalysisRule
     {
@@ -37,8 +38,11 @@ namespace OWLSharp.Extensions.GEO
         //The literal may follow a form of GeoSPARQL that this library does not support, as a reference system IRI before the WKT: it is not called malformed
         internal const string rulesuggUnreadable = "There should not be GeoSPARQL geometries with a serialization that cannot be read as WKT or GML";
 
+        //The W3C coordinates are a point written in 2 halves: both are needed, as degrees within their range
+        internal const string rulesuggPosition = "There should not be features with W3C coordinates that cannot be read as WGS84 degrees (geo:lat, geo:long)";
+
         /// <summary>
-        /// Reports one issue per serialization that gives no WGS84 geometry.
+        /// Reports one issue per serialization and per pair of W3C coordinates that gives no WGS84 geometry.
         /// </summary>
         internal static Task<List<OWLIssue>> ExecuteRuleAsync(OWLKnowledgeContext knowledgeContext)
         {
@@ -73,6 +77,19 @@ namespace OWLSharp.Extensions.GEO
                             $"GEO geometry '{serializationAsn.IndividualExpression.GetIRI()}' should have its {GEOValidatorHelper.GetShortName(serializationProperty)} serialization rewritten, since it cannot be read: '{serializationAsn.Literal.Value}'"));
                     }
                 }
+
+            //The W3C coordinates of a feature pass the same reading too, half a position included
+            GEOHelper.GEOGeometryReader geometryReader = new GEOHelper.GEOGeometryReader(knowledgeContext);
+            foreach (RDFResource featureUri in geometryReader.latitudes.Concat(geometryReader.longitudes).Select(coordinates => coordinates.Key).Distinct())
+            {
+                //Coordinates giving no point leave the feature without the position they were written for
+                if (geometryReader.GetPosition(featureUri) == null)
+                    issues.Add(new OWLIssue(
+                        OWLEnums.OWLIssueSeverity.Warning,
+                        rulename,
+                        rulesuggPosition,
+                        $"GEO feature '{featureUri}' should have its W3C coordinates rewritten as one latitude and one longitude in decimal degrees"));
+            }
 
             //The serializations go to the validator, which reports them under this rule
             return Task.FromResult(issues);

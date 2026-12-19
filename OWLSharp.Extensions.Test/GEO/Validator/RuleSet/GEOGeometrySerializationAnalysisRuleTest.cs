@@ -104,6 +104,39 @@ public class GEOGeometrySerializationAnalysisRuleTest
     }
 
     [TestMethod]
+    [DataRow("43", null)]
+    [DataRow(null, "11")]
+    [DataRow("north", "11")]
+    [DataRow("111", "43")]
+    public async Task ShouldFlagUnreadableW3CPosition(string latitude, string longitude)
+    {
+        //An annotated coordinate is checked as an asserted one
+        OWLOntology ontology = new OWLOntology();
+        if (latitude != null)
+            ontology.DeclareAssertionAxiom(new OWLDataPropertyAssertion(new OWLDataProperty(RDFVocabulary.GEO.LAT), new OWLNamedIndividual(new RDFResource("ex:Shop")), new OWLLiteral(new RDFPlainLiteral(latitude))));
+        if (longitude != null)
+            ontology.DeclareAnnotationAxiom(new OWLAnnotationAssertion(new OWLAnnotationProperty(RDFVocabulary.GEO.LONG), new RDFResource("ex:Shop"), new OWLLiteral(new RDFPlainLiteral(longitude))));
+
+        List<OWLIssue> issues = await GEOGeometrySerializationAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
+
+        Assert.HasCount(1, issues);
+        Assert.AreEqual(OWLEnums.OWLIssueSeverity.Warning, issues[0].Severity);
+        Assert.AreEqual(GEOGeometrySerializationAnalysisRule.rulename, issues[0].RuleName);
+        Assert.AreEqual(GEOGeometrySerializationAnalysisRule.rulesuggPosition, issues[0].Description);
+        Assert.AreEqual("GEO feature 'ex:Shop' should have its W3C coordinates rewritten as one latitude and one longitude in decimal degrees", issues[0].Suggestion);
+    }
+
+    [TestMethod]
+    public async Task ShouldNotFlagReadableW3CPosition()
+    {
+        OWLOntology ontology = new OWLOntology();
+        ontology.DeclareAssertionAxiom(new OWLDataPropertyAssertion(new OWLDataProperty(RDFVocabulary.GEO.LAT), new OWLNamedIndividual(new RDFResource("ex:Shop")), new OWLLiteral(new RDFPlainLiteral("43"))));
+        ontology.DeclareAssertionAxiom(new OWLDataPropertyAssertion(new OWLDataProperty(RDFVocabulary.GEO.LONG), new OWLNamedIndividual(new RDFResource("ex:Shop")), new OWLLiteral(new RDFPlainLiteral("11"))));
+
+        Assert.IsEmpty(await GEOGeometrySerializationAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology)));
+    }
+
+    [TestMethod]
     public async Task ShouldNotFlagWGS84Serializations()
     {
         OWLOntology ontology = new OWLOntology();

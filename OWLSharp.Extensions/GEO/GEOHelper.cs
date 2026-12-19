@@ -1343,8 +1343,8 @@ namespace OWLSharp.Extensions.GEO
             private readonly ILookup<RDFResource, RDFResource> secondaryGeometries;
 
             //The W3C coordinates (geo:lat, geo:long) of the features, by feature: the asserted ones first, then the annotated ones
-            private readonly ILookup<RDFResource, string> latitudes;
-            private readonly ILookup<RDFResource, string> longitudes;
+            internal readonly ILookup<RDFResource, string> latitudes;
+            internal readonly ILookup<RDFResource, string> longitudes;
 
             //The WKT serializations of the geometries, by geometry
             private readonly ILookup<long, OWLDataPropertyAssertion> wktSerializations;
@@ -1428,7 +1428,7 @@ namespace OWLSharp.Extensions.GEO
             /// <summary>
             /// Gives the WGS84 point of the W3C coordinates of the given feature: null when they are missing or unreadable.
             /// </summary>
-            private Point GetPosition(RDFResource featureUri)
+            internal Point GetPosition(RDFResource featureUri)
             {
                 //An asserted coordinate comes before an annotated one, which serves when there is nothing better
                 string latitude = latitudes[featureUri].FirstOrDefault();

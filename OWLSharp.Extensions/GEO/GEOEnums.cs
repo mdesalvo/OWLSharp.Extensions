@@ -225,11 +225,11 @@ namespace OWLSharp.Extensions.GEO
             /// </summary>
             GeometryMismatchAnalysis = 3,
             /// <summary>
-            /// Two features should not be related by a relation that their default geometries contradict
+            /// Two features should not be related by a relation that their geometries (the default ones, else their W3C coordinates) contradict
             /// </summary>
             GeometryRelationAnalysis = 4,
             /// <summary>
-            /// The serializations of a geometry (geo:asWKT, geo:asGML) should be readable as WGS84 coordinates
+            /// The serializations of a geometry (geo:asWKT, geo:asGML) and the W3C coordinates of a feature (geo:lat, geo:long) should be readable as WGS84 coordinates
             /// </summary>
             GeometrySerializationAnalysis = 5,
             /// <summary>
