@@ -37,6 +37,17 @@ the SHA-256 hash refers to the embedded file.
 - Copyright © 2022 Open Geospatial Consortium. https://www.ogc.org/legal/
 - License: OGC Document License Agreement, https://www.ogc.org/license
 
+**W3C Basic Geo (WGS84 lat/long) vocabulary, OWL 2 translation** (`GEO/Ontologies/wgs84_pos.ttl`)
+- Source: http://www.w3.org/2003/01/geo/wgs84_pos, RDF/XML serialization, revision 1.22 (retrieved 2026-12-19)
+- SHA-256 of the source: `ee6e55bba8b94d4ff13af5e7c07c7d120239e0827a46487dd2b1b708b4e5eb6f`
+- SHA-256 of the embedded file: `99d5d919c46c3ed7404f5234a92f740aff70627622be1181a1f57fca3952e460`
+- Copyright © 2023 W3C®. This software or document includes material copied from or derived from
+  "WGS84 Geo Positioning: an RDF vocabulary", http://www.w3.org/2003/01/geo/wgs84_pos
+- License: W3C Document License, https://www.w3.org/copyright/document-license/
+- **Modification notice:** this file is a derivative work made for this library, not a W3C publication. The source is written in RDFS;
+  here the classes are `owl:Class`, `lat`, `long`, `alt` and `lat_long` are `owl:DatatypeProperty`, `location` is `owl:ObjectProperty`.
+  The statement that `location` is a sub-property of `foaf:based_near`, the change log and part of the comments were left out.
+
 ## TIME
 
 **Time Ontology in OWL (OWL-TIME)** (`TIME/Ontologies/time.ttl`)

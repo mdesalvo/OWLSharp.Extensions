@@ -24,14 +24,14 @@ The coordinates are in WGS84, the system of GPS, as `(longitude, latitude)` pair
 
 ## Before the first shape
 
-The T-BOX of GeoSPARQL and of Simple Features, the classes and properties that say what a feature, a geometry or a polygon is, comes with the library. `InitializeGEOAsync` imports it from copies embedded in the assembly:
+The T-BOX of GeoSPARQL and of Simple Features, the classes and properties that say what a feature, a geometry or a polygon is, comes with the library, next to the small vocabulary of the W3C for latitudes and longitudes. `InitializeGEOAsync` imports them from copies embedded in the assembly:
 
 <!-- pagecheck: skip -->
 ```csharp
 public static async Task InitializeGEOAsync(this OWLOntology ontology)
 ```
 
-It adds the 2 imports, the prefixes the ontology has not bound yet and the imported axioms, marked as imported; an ontology that already imports GeoSPARQL or Simple Features does not get them twice.
+It adds the 3 imports, the prefixes the ontology has not bound yet and the imported axioms, marked as imported; an ontology that already imports one of them does not get it twice.
 
 ```csharp
 using OWLSharp;
@@ -52,6 +52,7 @@ Console.WriteLine(string.Join(Environment.NewLine, vallerosa.Imports.Select(impo
 ```
 http://www.opengis.net/ont/geosparql#
 http://www.opengis.net/ont/sf#
+http://www.w3.org/2003/01/geo/wgs84_pos#
 ```
 
 </div>
@@ -257,6 +258,61 @@ GEOPoint https://vallerosa.example/id/new-plot-point POINT (11.355 43.365)
 </div>
 
 The helpers of the next chapters use the geometries of a feature in 2 ways. A distance is the shortest one between any 2 of them, a length or an area the largest. A relation, a derived geometry and a search that starts from a feature use its default geometry alone, as the rewrite rules of GeoSPARQL do; a feature with no default falls back to its first other geometry.
+
+## The GPS of the hail assessor
+
+Hail has fallen on Hilltop. The assessor of the insurance walks the Sangiovese vineyard, stops where the vines are hit hardest and reads the position off a handheld GPS: 43.352 north, 11.263 east. The report knows nothing of GeoSPARQL. Like much of the Web it uses [Basic Geo](http://www.w3.org/2003/01/geo/wgs84_pos), the older vocabulary of the W3C, where a `SpatialThing` carries its `lat` and its `long` with no geometry in between:
+
+```csharp
+OWLNamedIndividual hailSpot = new RDFResource(vrd + "hail-spot").ToEntity<OWLNamedIndividual>();
+OWLNamedIndividual hilltopSangiovese = new RDFResource(vrd + "vigna-poggio-sangiovese").ToEntity<OWLNamedIndividual>();
+
+vallerosa.DeclareEntity(hailSpot);
+vallerosa.DeclareAssertionAxiom(new OWLClassAssertion(RDFVocabulary.GEO.SPATIAL_THING.ToEntity<OWLClass>(), hailSpot));
+vallerosa.DeclareAssertionAxiom(new OWLDataPropertyAssertion(RDFVocabulary.GEO.LAT.ToEntity<OWLDataProperty>(), hailSpot,
+    new OWLLiteral(new RDFTypedLiteral("43.352", RDFModelEnums.RDFDatatypes.XSD_DECIMAL))));
+vallerosa.DeclareAssertionAxiom(new OWLDataPropertyAssertion(RDFVocabulary.GEO.LONG.ToEntity<OWLDataProperty>(), hailSpot,
+    new OWLLiteral(new RDFTypedLiteral("11.263", RDFModelEnums.RDFDatatypes.XSD_DECIMAL))));
+
+foreach (GEOEntity position in await vallerosa.GetSpatialFeatureAsync(hailSpot))
+    Console.WriteLine($"{position.GetType().Name} {position} {position.ToWKT()}");
+```
+
+<div class="result" markdown="1">
+
+```
+GEOPoint https://vallerosa.example/id/hail-spot POINT (11.263 43.352)
+```
+
+</div>
+
+The insurance covers the vineyard, not the track beside it. Is the spot inside? How far does the assessor have to carry the damaged grapes to the cellar?
+
+```csharp
+bool insideVineyard = await GEOHelper.CheckIsWithinAsync(vallerosa, hailSpot, hilltopSangiovese);
+double? toCellar = await GEOHelper.GetDistanceBetweenFeaturesAsync(vallerosa, hailSpot, cellar);
+
+Console.WriteLine($"inside the Sangiovese vineyard: {insideVineyard}");
+Console.WriteLine($"{Math.Round(toCellar.Value)} m from the cellar");
+```
+
+<div class="result" markdown="1">
+
+```
+inside the Sangiovese vineyard: True
+5594 m from the cellar
+```
+
+</div>
+
+The spot has no geometry, the vineyard and the cellar have theirs: the helpers compare them all the same.
+
+The helpers take an individual of `SpatialThing` or of its subclass `Point` as a feature; its coordinates become a point named after the individual itself. They are a fallback: a feature with a GeoSPARQL geometry that can be read is measured on that one alone. The numbers are degrees, whatever their datatype. A latitude without its longitude counts as absent, as do degrees out of range.
+
+The W3C publishes the vocabulary without saying what kind of property `lat` and `long` are in OWL2, so the library embeds its own OWL2 version, where they are data properties. An ontology that declares them as annotation properties is read too: an annotated coordinate serves where no asserted one exists.
+
+> A file that does not declare `lat` and `long` at all loses them when OWLSharp loads it from RDF, before this library can see them. Declare them in the file as `owl:DatatypeProperty`.
+{: .warn}
 
 ## A shape that is not in the ontology
 

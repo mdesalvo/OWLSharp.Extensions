@@ -55,6 +55,7 @@
     <!-- GEO ontologies -->
     <EmbeddedResource Include="GEO\Ontologies\geosparql.ttl" LogicalName="OWLSharp.Extensions.GEO.Ontologies.geosparql.ttl" />
     <EmbeddedResource Include="GEO\Ontologies\sf.ttl" LogicalName="OWLSharp.Extensions.GEO.Ontologies.sf.ttl" />
+    <EmbeddedResource Include="GEO\Ontologies\wgs84_pos.ttl" LogicalName="OWLSharp.Extensions.GEO.Ontologies.wgs84_pos.ttl" />
   </ItemGroup>
   <ItemGroup>
     <!-- Licenses of the embedded ontologies -->

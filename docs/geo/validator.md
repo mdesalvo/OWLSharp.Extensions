@@ -17,7 +17,7 @@ lede: A border that crosses itself, coordinates in another system, a plot drawn 
 | Rule | Reports | Severity |
 |---|---|---|
 | `DefaultGeometryAnalysis` | a feature with more than one default geometry: the helpers use one and ignore the others | `Warning` |
-| `GeometrySerializationAnalysis` | a WKT or GML literal that cannot be read or declares a system other than WGS84: the helpers count it as absent | `Warning` |
+| `GeometrySerializationAnalysis` | a WKT or GML literal that cannot be read or declares a system other than WGS84, a W3C `lat` or `long` that gives no position: the helpers count it as absent | `Warning` |
 | `GeometryValidityAnalysis` | a shape that is not topologically valid, such as an area whose border crosses itself or a hole outside its area | `Error` |
 | `GeometryMismatchAnalysis` | a geometry whose literals describe different shapes, more than a millionth of a degree apart (about 11 centimetres) | `Error` |
 
@@ -28,7 +28,7 @@ The other 4 look at the relations between 2 features, the 3 families of properti
 | `RCC8RelationAnalysis` | 2 different `geo:rcc8...` relations between the same 2 features | `Error` |
 | `EgenhoferRelationAnalysis` | 2 different `geo:eh...` relations between the same 2 features | `Error` |
 | `SimpleFeaturesRelationAnalysis` | 2 `geo:sf...` relations between the same 2 features that exclude each other | `Error` |
-| `GeometryRelationAnalysis` | a relation of any family that the default geometries of its 2 features contradict | `Warning` |
+| `GeometryRelationAnalysis` | a relation of any family that the geometries of its 2 features contradict | `Warning` |
 
 In RCC8 and Egenhofer each relation excludes all the others. Simple Features is looser: `geo:sfIntersects` goes with every relation but `geo:sfDisjoint`, while `geo:sfEquals`, `geo:sfWithin` and `geo:sfContains` go together, since 2 equal features are each within the other. Every other couple is a clash. A relation counts from both its features: "the vineyard is within the subzone" and "the subzone is disjoint from the vineyard" clash, whichever feature each starts from.
 
@@ -99,7 +99,7 @@ Error | GeometryValidityAnalysis | There should not be GeoSPARQL geometries that
 
 With 2 corners swapped the border crosses itself and the plot is a bow tie: it has no area to speak of, which is an error. The `Suggestion` of that issue ends with the point where the border crosses. The GML may well be right, yet the helpers read degrees and would skip it, hence the warning.
 
-Nothing is said about the deed. A shape that is not valid has no defined inside, so it cannot contradict anyone. `GeometryRelationAnalysis` speaks only when both features have a default geometry it can compare; it leaves the RCC8 relations alone unless both shapes are areas.
+Nothing is said about the deed. A shape that is not valid has no defined inside, so it cannot contradict anyone. `GeometryRelationAnalysis` speaks only when both features have a default geometry it can compare; the [W3C coordinates]({{ '/geo/features/#the-gps-of-the-hail-assessor' | relative_url }}) of a feature without one stand for it as a point. It leaves the RCC8 relations alone unless both shapes are areas.
 
 > A WKT literal that starts with the IRI of its reference system, as GeoSPARQL 1.1 allows, cannot be read by the library yet. Such a literal is reported by `GeometrySerializationAnalysis` even when it is right: take the IRI away if it is the one of CRS84, whose coordinates are already longitude first.
 {: .warn}
@@ -141,7 +141,7 @@ foreach (OWLIssue issue in await GEOValidator.Default.ApplyToOntologyAsync(valle
 <div class="result" markdown="1">
 
 ```
-Warning | GeometryRelationAnalysis | GEO features 'https://vallerosa.example/id/vigna-colle-nuova' and 'https://vallerosa.example/id/vigna-colle-trebbiano' should be adjusted to have their default geometries agree with the spatial relation between them (geo:rcc8ntpp)
+Warning | GeometryRelationAnalysis | GEO features 'https://vallerosa.example/id/vigna-colle-nuova' and 'https://vallerosa.example/id/vigna-colle-trebbiano' should be adjusted to have their geometries agree with the spatial relation between them (geo:rcc8ntpp)
 ```
 
 </div>

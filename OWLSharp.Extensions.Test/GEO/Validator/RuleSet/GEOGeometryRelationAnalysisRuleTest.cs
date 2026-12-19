@@ -44,8 +44,8 @@ public class GEOGeometryRelationAnalysisRuleTest
         Assert.HasCount(1, issues);
         Assert.AreEqual(OWLEnums.OWLIssueSeverity.Warning, issues[0].Severity);
         Assert.AreEqual(GEOGeometryRelationAnalysisRule.rulename, issues[0].RuleName);
-        Assert.AreEqual("There should not be GeoSPARQL features having a spatial relation contradicted by their default geometries (geo:sfWithin)", issues[0].Description);
-        Assert.AreEqual("GEO features 'ex:Shop' and 'ex:District' should be adjusted to have their default geometries agree with the spatial relation between them (geo:sfWithin)", issues[0].Suggestion);
+        Assert.AreEqual("There should not be GeoSPARQL features having a spatial relation contradicted by their geometries (geo:sfWithin)", issues[0].Description);
+        Assert.AreEqual("GEO features 'ex:Shop' and 'ex:District' should be adjusted to have their geometries agree with the spatial relation between them (geo:sfWithin)", issues[0].Suggestion);
     }
 
     //Each row draws 2 shapes and lists all the relations of GeoSPARQL that hold on them: every other relation is contradicted
@@ -64,7 +64,7 @@ public class GEOGeometryRelationAnalysisRuleTest
         List<OWLIssue> issues = await GEOGeometryRelationAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(GetOntologyWithEveryRelation(wkt, otherWkt)));
 
         CollectionAssert.AreEquivalent(
-            EveryRelation.Except(holdingRelations.Split(' ')).Select(relation => $"There should not be GeoSPARQL features having a spatial relation contradicted by their default geometries (geo:{relation})").ToList(),
+            EveryRelation.Except(holdingRelations.Split(' ')).Select(relation => $"There should not be GeoSPARQL features having a spatial relation contradicted by their geometries (geo:{relation})").ToList(),
             issues.Select(issue => issue.Description).ToList());
     }
 
@@ -79,7 +79,7 @@ public class GEOGeometryRelationAnalysisRuleTest
         List<OWLIssue> issues = await GEOGeometryRelationAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(GetOntologyWithEveryRelation(wkt, otherWkt)));
 
         CollectionAssert.AreEquivalent(
-            EveryRelation.Where(relation => !relation.StartsWith("rcc8")).Except(holdingRelations.Split(' ')).Select(relation => $"There should not be GeoSPARQL features having a spatial relation contradicted by their default geometries (geo:{relation})").ToList(),
+            EveryRelation.Where(relation => !relation.StartsWith("rcc8")).Except(holdingRelations.Split(' ')).Select(relation => $"There should not be GeoSPARQL features having a spatial relation contradicted by their geometries (geo:{relation})").ToList(),
             issues.Select(issue => issue.Description).ToList());
     }
 
@@ -108,6 +108,30 @@ public class GEOGeometryRelationAnalysisRuleTest
             new OWLNamedIndividual(new RDFResource("ex:District"))));
 
         Assert.IsEmpty(await GEOGeometryRelationAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology)));
+    }
+
+    [TestMethod]
+    public async Task ShouldFlagRelationContradictedByW3CPosition()
+    {
+        //The shop has only W3C coordinates: they place it inside the first district and outside the second
+        OWLOntology ontology = new OWLOntology();
+        ontology.DeclareAssertionAxiom(new OWLDataPropertyAssertion(new OWLDataProperty(RDFVocabulary.GEO.LAT), new OWLNamedIndividual(new RDFResource("ex:Shop")), new OWLLiteral(new RDFPlainLiteral("2"))));
+        ontology.DeclareAssertionAxiom(new OWLDataPropertyAssertion(new OWLDataProperty(RDFVocabulary.GEO.LONG), new OWLNamedIndividual(new RDFResource("ex:Shop")), new OWLLiteral(new RDFPlainLiteral("3"))));
+        ontology.DeclareAreaFeature(new OWLNamedIndividual(new RDFResource("ex:DistrictA")), new GEOArea(new RDFResource("ex:GeomA"), [(0, 0), (4, 0), (4, 4), (0, 4)]));
+        ontology.DeclareAreaFeature(new OWLNamedIndividual(new RDFResource("ex:DistrictB")), new GEOArea(new RDFResource("ex:GeomB"), [(8, 0), (9, 0), (9, 4), (8, 4)]));
+        ontology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(
+            new OWLObjectProperty(RDFVocabulary.GEOSPARQL.SF_WITHIN),
+            new OWLNamedIndividual(new RDFResource("ex:Shop")),
+            new OWLNamedIndividual(new RDFResource("ex:DistrictA"))));
+        ontology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(
+            new OWLObjectProperty(RDFVocabulary.GEOSPARQL.SF_WITHIN),
+            new OWLNamedIndividual(new RDFResource("ex:Shop")),
+            new OWLNamedIndividual(new RDFResource("ex:DistrictB"))));
+
+        List<OWLIssue> issues = await GEOGeometryRelationAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
+
+        Assert.HasCount(1, issues);
+        Assert.Contains("'ex:Shop' and 'ex:DistrictB'", issues[0].Suggestion);
     }
 
     #region Utilities

@@ -24,7 +24,7 @@ using System.Threading.Tasks;
 namespace OWLSharp.Extensions.GEO
 {
     /// <summary>
-    /// Flags the features related by a spatial relation that their default geometries contradict.
+    /// Flags the features related by a spatial relation that their geometries contradict.
     /// </summary>
     internal static class GEOGeometryRelationAnalysisRule
     {
@@ -32,7 +32,7 @@ namespace OWLSharp.Extensions.GEO
         internal static readonly string rulename = nameof(GEOEnums.GEOValidatorRules.GeometryRelationAnalysis);
 
         //The agreement between relations and shapes the issues of this rule refer to
-        internal const string rulesugg = "There should not be GeoSPARQL features having a spatial relation contradicted by their default geometries ({0})";
+        internal const string rulesugg = "There should not be GeoSPARQL features having a spatial relation contradicted by their geometries ({0})";
 
         //What each relation means on 2 shapes of any kind. The Egenhofer equality, disjointness and meeting are the Simple Features ones:
         //the pattern of geo:ehEquals asks for borders in common, which 2 equal points do not have
@@ -71,7 +71,7 @@ namespace OWLSharp.Extensions.GEO
         };
 
         /// <summary>
-        /// Reports one issue per asserted relation that the default geometries of its features contradict.
+        /// Reports one issue per asserted relation that the geometries of its features contradict.
         /// </summary>
         internal static Task<List<OWLIssue>> ExecuteRuleAsync(OWLKnowledgeContext knowledgeContext)
         {
@@ -79,9 +79,9 @@ namespace OWLSharp.Extensions.GEO
             List<OWLIssue> issues = new List<OWLIssue>();
 
             //The shapes come from the reader of the spatial queries, so the rule agrees with the checks of GEOHelper.
-            //A feature takes part in many relations: its default geometry is read at the first one and kept, null included
+            //A feature takes part in many relations: its geometry is read at the first one and kept, null included
             GEOHelper.GEOGeometryReader geometryReader = new GEOHelper.GEOGeometryReader(knowledgeContext);
-            Dictionary<RDFResource, Geometry> defaultGeometries = new Dictionary<RDFResource, Geometry>();
+            Dictionary<RDFResource, Geometry> featureGeometries = new Dictionary<RDFResource, Geometry>();
 
             //The Simple Features and Egenhofer relations speak of any shape, the RCC8 ones of areas only
             CheckRelations(ShapeRelations, false);
@@ -122,29 +122,30 @@ namespace OWLSharp.Extensions.GEO
                             OWLEnums.OWLIssueSeverity.Warning,
                             rulename,
                             string.Format(rulesugg, relationName),
-                            $"GEO features '{f1}' and '{f2}' should be adjusted to have their default geometries agree with the spatial relation between them ({relationName})"));
+                            $"GEO features '{f1}' and '{f2}' should be adjusted to have their geometries agree with the spatial relation between them ({relationName})"));
                     }
             }
 
-            //Gives the default geometry of the given feature, null when it has none that can be compared
+            //Gives the geometry standing for the given feature, null when it has none that can be compared
             Geometry GetComparableGeometry(RDFResource featureUri)
             {
                 //A feature met in an earlier relation has its answer already
-                if (defaultGeometries.TryGetValue(featureUri, out Geometry defaultGeometry))
-                    return defaultGeometry;
+                if (featureGeometries.TryGetValue(featureUri, out Geometry featureGeometry))
+                    return featureGeometry;
 
-                //Only the default geometry stands for the feature: a secondary one may be its centroid or its bounding box, which lie elsewhere by design
-                defaultGeometry = geometryReader.GetDefaultGeometry(featureUri);
+                //The default geometry stands for the feature, else the point of its W3C coordinates:
+                //a secondary geometry may be its centroid or its bounding box, which lie elsewhere by design
+                featureGeometry = geometryReader.GetDefaultGeometry(featureUri) ?? geometryReader.GetPosition(featureUri);
 
                 //An empty shape lies nowhere, an invalid one has no defined inside (GeometryValidityAnalysis reports it)
                 //and a mixed collection has no single dimension to relate through: none of them can contradict a relation
-                if (defaultGeometry != null
-                     && (defaultGeometry.IsEmpty || !defaultGeometry.IsValid || defaultGeometry.OgcGeometryType == OgcGeometryType.GeometryCollection))
-                    defaultGeometry = null;
+                if (featureGeometry != null
+                     && (featureGeometry.IsEmpty || !featureGeometry.IsValid || featureGeometry.OgcGeometryType == OgcGeometryType.GeometryCollection))
+                    featureGeometry = null;
 
                 //The answer serves the next relations of the feature too
-                defaultGeometries.Add(featureUri, defaultGeometry);
-                return defaultGeometry;
+                featureGeometries.Add(featureUri, featureGeometry);
+                return featureGeometry;
             }
             #endregion
         }
