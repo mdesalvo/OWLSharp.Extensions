@@ -311,8 +311,15 @@ The helpers take an individual of `SpatialThing` or of its subclass `Point` as a
 
 The W3C publishes the vocabulary without saying what kind of property `lat` and `long` are in OWL2, so the library embeds its own OWL2 version, where they are data properties. An ontology that declares them as annotation properties is read too: an annotated coordinate serves where no asserted one exists.
 
-> A file that does not declare `lat` and `long` at all loses them when OWLSharp loads it from RDF, before this library can see them. Declare them in the file as `owl:DatatypeProperty`.
-{: .warn}
+When the report comes as an RDF file that uses `lat` and `long` without declaring them, OWLSharp would drop them. Read the file as a graph and call `InitializeGEOAsync` on that: it joins the file with the T-BOX, where the terms are declared, then gives back the ontology of both.
+
+<!-- pagecheck: skip -->
+```csharp
+RDFGraph report = await RDFGraph.FromFileAsync(RDFModelEnums.RDFFormats.Turtle, "hail-report.ttl");
+OWLOntology hailReport = await report.InitializeGEOAsync();
+```
+
+`InitializeSKOSAsync` and `InitializeTIMEAsync` work on a graph in the same way.
 
 ## A shape that is not in the ontology
 

@@ -54,14 +54,15 @@ namespace OWLSharp.Extensions.GEO
 
         #region Helper (Initializer, Declarer, Getter)
         /// <summary>
-        /// Imports the GeoSPARQL, Simple Features and W3C Basic Geo T-BOX into the working ontology from the copies embedded in this library
+        /// Imports the GeoSPARQL, Simple Features and W3C Basic Geo T-BOX into the working ontology
         /// </summary>
         /// <param name="ontology">The ontology opting in to GeoSPARQL support</param>
         public static async Task InitializeGEOAsync(this OWLOntology ontology)
         {
-            //A null ontology has nothing to opt in...
+            #region Guards
             if (ontology == null)
                 return;
+            #endregion
 
             //Axioms are shared with every initialized ontology and flagged as imports, exactly as ImportAsync does with its cache
             foreach ((string[] importIRIs, OWLOntology embeddedOntology) in await EmbeddedOntologiesLazy.Value)
@@ -88,6 +89,38 @@ namespace OWLSharp.Extensions.GEO
                 embeddedOntology.AssertionAxioms.ForEach(axiom => { axiom.IsImport = true; ontology.AssertionAxioms.Add(axiom); });
                 embeddedOntology.AnnotationAxioms.ForEach(axiom => { axiom.IsImport = true; ontology.AnnotationAxioms.Add(axiom); });
             }
+        }
+
+        /// <summary>
+        /// Reads the given graph into an ontology together with the GeoSPARQL, Simple Features and W3C Basic Geo T-BOX
+        /// </summary>
+        /// <param name="graph">The graph to be read, which gets an anonymous ontology header if it has none</param>
+        /// <exception cref="OWLException"></exception>
+        public static async Task<OWLOntology> InitializeGEOAsync(this RDFGraph graph)
+        {
+            #region Guards
+            if (graph == null)
+                return null;
+            #endregion
+
+            //Ensure to give the ontology header, otherwise the whole ontology reading will fail
+            RDFResource ontologyIRI = (RDFResource)(await graph.SelectTriplesAsync(p: RDFVocabulary.RDF.TYPE, o: RDFVocabulary.OWL.ONTOLOGY)).FirstOrDefault()?.Subject;
+            if (ontologyIRI == null)
+            {
+                ontologyIRI = new RDFResource();
+                await graph.AddTripleAsync(new RDFTriple(ontologyIRI, RDFVocabulary.RDF.TYPE, RDFVocabulary.OWL.ONTOLOGY));
+            }
+
+            //Build a graph with the embedded GeoSPARQL ontologies
+            RDFGraph vocabularyGraph = await (await (await ReadEmbeddedGraphAsync("geosparql.ttl")).UnionWithAsync(await ReadEmbeddedGraphAsync("sf.ttl"))).UnionWithAsync(await ReadEmbeddedGraphAsync("wgs84_pos.ttl"));
+
+            //Declare their imports, so that initializing the ontology again will not give it the T-BOX twice
+            await vocabularyGraph.AddTripleAsync(new RDFTriple(ontologyIRI, RDFVocabulary.OWL.IMPORTS, new RDFResource(RDFVocabulary.GEOSPARQL.DEREFERENCE_URI)));
+            await vocabularyGraph.AddTripleAsync(new RDFTriple(ontologyIRI, RDFVocabulary.OWL.IMPORTS, new RDFResource(RDFVocabulary.GEOSPARQL.SF.DEREFERENCE_URI)));
+            await vocabularyGraph.AddTripleAsync(new RDFTriple(ontologyIRI, RDFVocabulary.OWL.IMPORTS, new RDFResource(RDFVocabulary.GEO.DEREFERENCE_URI)));
+
+            //Then give it to the input graph, so that the ontology reading will proceed
+            return await OWLOntology.FromRDFGraphAsync(await graph.UnionWithAsync(vocabularyGraph));
         }
 
         /// <summary>
@@ -1684,6 +1717,14 @@ namespace OWLSharp.Extensions.GEO
             return Task.FromResult(new RDFTypedLiteral(WKTWriter.Write(computedGeometryWGS84).Replace("LINEARRING", "LINESTRING"), RDFModelEnums.RDFDatatypes.GEOSPARQL_WKT));
         }
 
+        //Parses a Turtle file embedded under the logical name fixed in the csproj
+        private static async Task<RDFGraph> ReadEmbeddedGraphAsync(string resourceFileName)
+        {
+            //The resource exists by construction: the build embeds every file of GEO/Ontologies under this name
+            using (Stream resourceStream = typeof(GEOHelper).Assembly.GetManifestResourceStream($"OWLSharp.Extensions.GEO.Ontologies.{resourceFileName}"))
+                return await RDFGraph.FromStreamAsync(RDFModelEnums.RDFFormats.Turtle, resourceStream);
+        }
+
         //The embedded T-BOX is parsed once per process, since the copies never change. GeoSPARQL and Simple Features are read
         //together because the latter uses terms declared in the former, which the RDF loader recognizes only when declared in
         //the same graph. GEOF is not embedded: its published file is a SKOS registry of functions, without any OWL axiom
@@ -1698,14 +1739,6 @@ namespace OWLSharp.Extensions.GEO
                 //The W3C vocabulary comes as an import of its own: an ontology that already has GeoSPARQL still gets it
                 (new[] { RDFVocabulary.GEO.DEREFERENCE_URI }, await OWLOntology.FromRDFGraphAsync(await ReadEmbeddedGraphAsync("wgs84_pos.ttl")))
             };
-
-            //Parses a Turtle file embedded under the logical name fixed in the csproj
-            async Task<RDFGraph> ReadEmbeddedGraphAsync(string resourceFileName)
-            {
-                //The resource exists by construction: the build embeds every file of GEO/Ontologies under this name
-                using (Stream resourceStream = typeof(GEOHelper).Assembly.GetManifestResourceStream($"OWLSharp.Extensions.GEO.Ontologies.{resourceFileName}"))
-                    return await RDFGraph.FromStreamAsync(RDFModelEnums.RDFFormats.Turtle, resourceStream);
-            }
         }, LazyThreadSafetyMode.ExecutionAndPublication);
         #endregion
     }

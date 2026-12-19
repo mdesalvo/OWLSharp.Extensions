@@ -38,7 +38,7 @@ Code targeting `netstandard2.0` cannot assume `Parallel.ForEachAsync` or other n
 
 Each helper is a `static class` of extension methods on `OWLOntology`, organized under `#region`s:
 
-- **Helper (Initializer, Declarer[, Getter])** — `InitializeXAsync` is the consumer's opt-in: it imports the domain's T-BOX from copies embedded in the assembly (`<Domain>/Ontologies/`, `EmbeddedResource` with a fixed `LogicalName` in the csproj), never from the network. `DeclareX` methods inject A-BOX axioms (class assertions, object/data property assertions) for domain entities. Declare methods validate arguments and throw `OWLException` on invalid input.
+- **Helper (Initializer, Declarer[, Getter])** — `InitializeXAsync` is the consumer's opt-in: it imports the domain's T-BOX from copies embedded in the assembly (`<Domain>/Ontologies/`, `EmbeddedResource` with a fixed `LogicalName` in the csproj), never from the network. Its overload on `RDFGraph` joins the graph with the embedded files before loading the ontology, since the OWLSharp RDF loader drops the triples of undeclared terms. `DeclareX` methods inject A-BOX axioms (class assertions, object/data property assertions) for domain entities. Declare methods validate arguments and throw `OWLException` on invalid input.
 
 ### Embedded ontologies
 

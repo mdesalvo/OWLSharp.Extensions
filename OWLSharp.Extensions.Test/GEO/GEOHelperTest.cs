@@ -22,6 +22,8 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
+using System.Text;
 using System.Threading.Tasks;
 
 namespace OWLSharp.Extensions.Test.GEO;
@@ -98,6 +100,33 @@ public class GEOHelperTest
         Assert.IsEmpty(ontology.DataPropertyAxioms);
         Assert.IsEmpty(ontology.AssertionAxioms);
         Assert.IsEmpty(ontology.AnnotationAxioms);
+    }
+
+    [TestMethod]
+    public async Task ShouldInitializeGEOOnGraphWithoutDeclarationsAsync()
+    {
+        RDFGraph graph = await RDFGraph.FromStreamAsync(RDFModelEnums.RDFFormats.Turtle, new MemoryStream(Encoding.UTF8.GetBytes("""
+            @prefix ex: <http://example.org/> .
+            @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+            @prefix owl: <http://www.w3.org/2002/07/owl#> .
+            @prefix geosparql: <http://www.opengis.net/ont/geosparql#> .
+            @prefix geo: <http://www.w3.org/2003/01/geo/wgs84_pos#> .
+            ex:cellar a geosparql:Feature ; geosparql:hasGeometry ex:cellarGeom .
+            ex:cellarGeom a geosparql:Geometry ; geosparql:asWKT "POINT (11.33 43.34)"^^geosparql:wktLiteral .
+            ex:spot a geo:SpatialThing ; geo:lat 43.352 ; geo:long 11.263 .
+            """)));
+        OWLOntology ontology = await graph.InitializeGEOAsync();
+
+        //The cellar needs its link to the geometry and the WKT, the spot its latitude and longitude: a term lost leaves either without a position
+        Assert.HasCount(1, await ontology.GetSpatialFeatureAsync(new OWLNamedIndividual(new RDFResource("http://example.org/cellar"))));
+        Assert.HasCount(1, await ontology.GetSpatialFeatureAsync(new OWLNamedIndividual(new RDFResource("http://example.org/spot"))));
+
+        //The imports keep a later initialization from bringing the T-BOX twice
+        await ontology.InitializeGEOAsync();
+        Assert.HasCount(3, ontology.Imports);
+        Assert.HasCount(86, ontology.ObjectPropertyAxioms);
+
+        Assert.IsNull(await ((RDFGraph)null).InitializeGEOAsync());
     }
 
     [TestMethod]

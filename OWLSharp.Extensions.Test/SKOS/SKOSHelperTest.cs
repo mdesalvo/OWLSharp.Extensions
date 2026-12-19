@@ -21,6 +21,8 @@ using RDFSharp.Model;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
+using System.Text;
 using System.Threading.Tasks;
 
 namespace OWLSharp.Extensions.Test.SKOS;
@@ -85,6 +87,56 @@ public class SKOSHelperTest
         Assert.IsEmpty(ontology.DataPropertyAxioms);
         Assert.IsEmpty(ontology.AssertionAxioms);
         Assert.IsEmpty(ontology.AnnotationAxioms);
+    }
+
+    [TestMethod]
+    public async Task ShouldInitializeSKOSOnGraphWithoutDeclarationsAsync()
+    {
+        RDFGraph graph = await RDFGraph.FromStreamAsync(RDFModelEnums.RDFFormats.Turtle, new MemoryStream(Encoding.UTF8.GetBytes("""
+            @prefix ex: <http://example.org/> .
+            @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+            @prefix owl: <http://www.w3.org/2002/07/owl#> .
+            @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+            ex:red a skos:Concept ; skos:broader ex:wine ; skos:prefLabel "Red wine"@en ; skos:notation "R" .
+            """)));
+        OWLOntology ontology = await graph.InitializeSKOSAsync();
+
+        //The data of the graph, each triple read with the kind its term has in SKOS
+        Assert.HasCount(1, ontology.GetAssertionAxiomsOfType<OWLClassAssertion>());
+        Assert.HasCount(1, ontology.GetAssertionAxiomsOfType<OWLObjectPropertyAssertion>());
+        Assert.HasCount(1, ontology.GetAssertionAxiomsOfType<OWLDataPropertyAssertion>());
+        Assert.HasCount(1, ontology.AnnotationAxioms.OfType<OWLAnnotationAssertion>().Where(axiom => string.Equals(axiom.SubjectIRI, "http://example.org/red", StringComparison.Ordinal)).ToList());
+
+        //The T-BOX is there once and the data does not take the IRI of SKOS
+        Assert.HasCount(47, ontology.ObjectPropertyAxioms);
+        Assert.AreNotEqual("http://www.w3.org/2004/02/skos/core", ontology.IRI);
+
+        //The graph of the caller gets the header, not the T-BOX
+        Assert.AreEqual(5, graph.TriplesCount);
+
+        //The imports keep a later initialization from bringing the T-BOX twice
+        await ontology.InitializeSKOSAsync();
+        Assert.HasCount(2, ontology.Imports);
+        Assert.HasCount(47, ontology.ObjectPropertyAxioms);
+
+        Assert.IsNull(await ((RDFGraph)null).InitializeSKOSAsync());
+    }
+
+    [TestMethod]
+    public async Task ShouldInitializeSKOSOnGraphKeepingItsHeaderAsync()
+    {
+        RDFGraph graph = await RDFGraph.FromStreamAsync(RDFModelEnums.RDFFormats.Turtle, new MemoryStream(Encoding.UTF8.GetBytes("""
+            @prefix ex: <http://example.org/> .
+            @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+            @prefix owl: <http://www.w3.org/2002/07/owl#> .
+            @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+            ex:cellar a owl:Ontology .
+            ex:red skos:broader ex:wine .
+            """)));
+        OWLOntology ontology = await graph.InitializeSKOSAsync();
+
+        Assert.AreEqual("http://example.org/cellar", ontology.IRI);
+        Assert.HasCount(1, ontology.GetAssertionAxiomsOfType<OWLObjectPropertyAssertion>());
     }
 
     [TestMethod]
