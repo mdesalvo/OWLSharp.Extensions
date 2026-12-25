@@ -43,11 +43,11 @@ public class TIMEHelperTest : TIMETestOntology
         Assert.IsTrue(ontology.Imports.Any(import => string.Equals(import.IRI, RDFVocabulary.TIME.GREG.DEREFERENCE_URI, StringComparison.Ordinal)));
         Assert.IsTrue(ontology.Imports.Any(import => string.Equals(import.IRI, RDFVocabulary.TIME.THORS.DEREFERENCE_URI, StringComparison.Ordinal)));
         Assert.HasCount(121, ontology.DeclarationAxioms);
-        Assert.HasCount(74, ontology.ClassAxioms);
-        Assert.HasCount(119, ontology.ObjectPropertyAxioms);
+        Assert.HasCount(77, ontology.ClassAxioms);
+        Assert.HasCount(128, ontology.ObjectPropertyAxioms);
         Assert.HasCount(43, ontology.DataPropertyAxioms);
         Assert.HasCount(89, ontology.AssertionAxioms);
-        Assert.HasCount(379, ontology.AnnotationAxioms);
+        Assert.HasCount(383, ontology.AnnotationAxioms);
 
         Assert.IsTrue(ontology.DeclarationAxioms.TrueForAll(axiom => axiom.IsImport));
         Assert.IsTrue(ontology.ClassAxioms.TrueForAll(axiom => axiom.IsImport));
@@ -59,6 +59,12 @@ public class TIMEHelperTest : TIMETestOntology
         Assert.IsTrue(ontology.AssertionAxioms.OfType<OWLClassAssertion>().Any(assertion =>
             assertion.IndividualExpression.GetIRI().Equals(new RDFResource("http://www.w3.org/ns/time/gregorian/January"))
               && assertion.ClassExpression.GetIRI().Equals(new RDFResource("http://www.w3.org/2006/time#MonthOfYear"))));
+
+        //THORS places its eras and boundaries under OWL-TIME
+        Assert.IsTrue(ontology.CheckIsSubClassOf(new OWLClass(RDFVocabulary.TIME.THORS.ERA), new OWLClass(RDFVocabulary.TIME.PROPER_INTERVAL)));
+        Assert.IsTrue(ontology.CheckIsSubClassOf(new OWLClass(RDFVocabulary.TIME.THORS.ERA_BOUNDARY), new OWLClass(RDFVocabulary.TIME.INSTANT)));
+        Assert.IsTrue(ontology.CheckIsSubObjectPropertyOf(new OWLObjectProperty(RDFVocabulary.TIME.THORS.BEGIN), new OWLObjectProperty(RDFVocabulary.TIME.HAS_BEGINNING)));
+        Assert.IsTrue(ontology.CheckIsSubObjectPropertyOf(new OWLObjectProperty(RDFVocabulary.TIME.THORS.END), new OWLObjectProperty(RDFVocabulary.TIME.HAS_END)));
 
         await ((OWLOntology)null).InitializeTIMEAsync();
     }
@@ -72,11 +78,11 @@ public class TIMEHelperTest : TIMETestOntology
 
         Assert.HasCount(3, ontology.Imports);
         Assert.HasCount(121, ontology.DeclarationAxioms);
-        Assert.HasCount(74, ontology.ClassAxioms);
-        Assert.HasCount(119, ontology.ObjectPropertyAxioms);
+        Assert.HasCount(77, ontology.ClassAxioms);
+        Assert.HasCount(128, ontology.ObjectPropertyAxioms);
         Assert.HasCount(43, ontology.DataPropertyAxioms);
         Assert.HasCount(89, ontology.AssertionAxioms);
-        Assert.HasCount(379, ontology.AnnotationAxioms);
+        Assert.HasCount(383, ontology.AnnotationAxioms);
     }
 
     [TestMethod]
@@ -86,13 +92,10 @@ public class TIMEHelperTest : TIMETestOntology
         ontology.Imports.Add(new OWLImport(new RDFResource(RDFVocabulary.TIME.THORS.DEREFERENCE_URI)));
         await ontology.InitializeTIMEAsync();
 
-        Assert.HasCount(3, ontology.Imports);
-        Assert.HasCount(107, ontology.DeclarationAxioms);
-        Assert.HasCount(68, ontology.ClassAxioms);
-        Assert.HasCount(94, ontology.ObjectPropertyAxioms);
-        Assert.HasCount(43, ontology.DataPropertyAxioms);
-        Assert.HasCount(89, ontology.AssertionAxioms);
-        Assert.HasCount(351, ontology.AnnotationAxioms);
+        //The 3 ontologies are one T-BOX: whoever imports one of them on their own does not get the others
+        Assert.HasCount(1, ontology.Imports);
+        Assert.IsEmpty(ontology.DeclarationAxioms);
+        Assert.IsEmpty(ontology.ObjectPropertyAxioms);
     }
 
     [TestMethod]

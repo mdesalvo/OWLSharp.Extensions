@@ -30,7 +30,7 @@ The T-BOX of OWL-TIME, the classes and properties that say what an instant or a 
 public static async Task InitializeTIMEAsync(this OWLOntology ontology)
 ```
 
-It adds the 3 imports, the prefixes the ontology has not bound yet and the imported axioms, marked as imported; an ontology that already imports one of the 3 does not get it twice.
+It adds the 3 imports, the prefixes the ontology has not bound yet and the imported axioms, marked as imported. If the ontology already imports any of the 3, it does nothing.
 
 ```csharp
 using OWLSharp;

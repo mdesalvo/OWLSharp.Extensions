@@ -1360,19 +1360,15 @@ namespace OWLSharp.Extensions.TIME
                 return await RDFGraph.FromStreamAsync(RDFModelEnums.RDFFormats.Turtle, resourceStream);
         }
 
-        //The embedded T-BOX is parsed once per process, since the copies never change. Gregorian is read together with OWL-TIME
-        //because its months and days are typed with OWL-TIME classes, which the RDF loader recognizes only when declared in the
-        //same graph. THORS stays apart: RDFSharp takes blank nodes for IRIs in isIRI, so its anonymous inverses of OWL-TIME
-        //properties would reach OWLSharp as named object properties and abort the whole load
+        //The embedded T-BOX is parsed once per process, since the copies never change. Gregorian and THORS are read together with
+        //OWL-TIME because their axioms rely on its classes and properties, which the RDF loader recognizes only when declared in the same graph
         private static readonly Lazy<Task<(string[] ImportIRIs, OWLOntology Ontology)[]>> EmbeddedOntologiesLazy = new Lazy<Task<(string[] ImportIRIs, OWLOntology Ontology)[]>>(async () =>
         {
-            //The two ontologies handed to every initialization, each with the imports it stands for: OWL-TIME with Gregorian, then THORS
+            //The one ontology handed to every initialization, with the 3 imports it stands for
             return new (string[] ImportIRIs, OWLOntology Ontology)[]
             {
-                (new[] { RDFVocabulary.TIME.DEREFERENCE_URI, RDFVocabulary.TIME.GREG.DEREFERENCE_URI },
-                 await OWLOntology.FromRDFGraphAsync(await (await ReadEmbeddedGraphAsync("time.ttl")).UnionWithAsync(await ReadEmbeddedGraphAsync("gregorian.ttl")))),
-                (new[] { RDFVocabulary.TIME.THORS.DEREFERENCE_URI },
-                 await OWLOntology.FromRDFGraphAsync(await ReadEmbeddedGraphAsync("thors.ttl")))
+                (new[] { RDFVocabulary.TIME.DEREFERENCE_URI, RDFVocabulary.TIME.GREG.DEREFERENCE_URI, RDFVocabulary.TIME.THORS.DEREFERENCE_URI },
+                 await OWLOntology.FromRDFGraphAsync(await (await (await ReadEmbeddedGraphAsync("time.ttl")).UnionWithAsync(await ReadEmbeddedGraphAsync("gregorian.ttl"))).UnionWithAsync(await ReadEmbeddedGraphAsync("thors.ttl"))))
             };
         }, LazyThreadSafetyMode.ExecutionAndPublication);
         #endregion
