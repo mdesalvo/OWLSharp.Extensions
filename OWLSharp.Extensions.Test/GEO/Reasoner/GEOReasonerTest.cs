@@ -101,4 +101,31 @@ public class GEOReasonerTest
             && asn.SourceIndividualExpression.GetIRI().Equals(new RDFResource("ex:Vineyard"))
             && asn.TargetIndividualExpression.GetIRI().Equals(new RDFResource("ex:Shop"))));
     }
+
+    [TestMethod]
+    [DataRow(false, 2)] //R1 inside R3, R2 inside R4
+    [DataRow(true, 3)] //R1 inside R4 too, which only the second round finds
+    public async Task ShouldMergeInferencesWithOrWithoutIteration(bool enableIterativeReasoning, int expectedInferences)
+    {
+        OWLOntology ontology = new OWLOntology();
+        ontology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(
+            new OWLObjectProperty(RDFVocabulary.GEOSPARQL.RCC8NTPP),
+            new OWLNamedIndividual(new RDFResource("ex:Region1")),
+            new OWLNamedIndividual(new RDFResource("ex:Region2"))));
+        ontology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(
+            new OWLObjectProperty(RDFVocabulary.GEOSPARQL.RCC8NTPP),
+            new OWLNamedIndividual(new RDFResource("ex:Region2")),
+            new OWLNamedIndividual(new RDFResource("ex:Region3"))));
+        ontology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(
+            new OWLObjectProperty(RDFVocabulary.GEOSPARQL.RCC8NTPP),
+            new OWLNamedIndividual(new RDFResource("ex:Region3")),
+            new OWLNamedIndividual(new RDFResource("ex:Region4"))));
+
+        GEOReasoner reasoner = new GEOReasoner().AddRule(GEOEnums.GEOReasonerRules.NtppNtppEntailment);
+        List<OWLInference> inferences = await reasoner.ApplyToOntologyAsync(ontology, new OWLReasonerOptions { EnableIterativeReasoning = enableIterativeReasoning });
+
+        Assert.HasCount(expectedInferences, inferences);
+        Assert.HasCount(3 + expectedInferences, ontology.AssertionAxioms);
+        Assert.IsTrue(inferences.All(inference => ontology.AssertionAxioms.Contains((OWLAssertionAxiom)inference.Axiom)));
+    }
 }

@@ -137,7 +137,7 @@ The harvest is before the ageing, the drying before the rest in bottle. The thir
 
 ## Rounds until nothing is new
 
-`ApplyToOntologyAsync` takes the `OWLReasonerOptions` of OWLSharp. With `EnableIterativeReasoning`, true by default, the reasoner adds what it found to the assertions of the ontology and runs again, until a round finds nothing new: the inferences of every round are in the list it returns. The ontology keeps them. With `EnableIterativeReasoning` false, it runs once and leaves the ontology as it was:
+`ApplyToOntologyAsync` takes the `OWLReasonerOptions` of OWLSharp. The reasoner adds what it found to the assertions of the ontology. With `EnableIterativeReasoning`, true by default, it then runs again, until a round finds nothing new: the inferences of every round are in the list it returns. With `EnableIterativeReasoning` false, it stops after the first round:
 
 ```csharp
 OWLOntology cellarBook = await OWLOntology.FromFileAsync(OWLEnums.OWLFormats.OWL2XML, "vallerosa-linked.owx");
@@ -154,7 +154,7 @@ Console.WriteLine($"{oneRound.Count} inferences, {cellarBook.AssertionAxioms.Cou
 <div class="result" markdown="1">
 
 ```
-2 inferences, 0 assertions added
+2 inferences, 2 assertions added
 ```
 
 </div>

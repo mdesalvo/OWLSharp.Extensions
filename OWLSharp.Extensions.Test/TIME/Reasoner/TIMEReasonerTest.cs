@@ -15,6 +15,7 @@
 */
 
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OWLSharp.Extensions.TIME;
@@ -64,5 +65,31 @@ public class TIMEReasonerTest : TIMETestOntology
 
         Assert.IsNotNull(inferences);
         Assert.IsEmpty(inferences);
+    }
+
+    [TestMethod]
+    [DataRow(false, 2)] //I1 before I3, I2 before I4
+    [DataRow(true, 3)] //I1 before I4 too, which only the second round finds
+    public async Task ShouldMergeInferencesWithOrWithoutIteration(bool enableIterativeReasoning, int expectedInferences)
+    {
+        OWLOntology ontology = new OWLOntology();
+        ontology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(
+            new OWLObjectProperty(RDFVocabulary.TIME.INTERVAL_BEFORE),
+            new OWLNamedIndividual(new RDFResource("ex:Interval1")),
+            new OWLNamedIndividual(new RDFResource("ex:Interval2"))));
+        ontology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(
+            new OWLObjectProperty(RDFVocabulary.TIME.INTERVAL_BEFORE),
+            new OWLNamedIndividual(new RDFResource("ex:Interval2")),
+            new OWLNamedIndividual(new RDFResource("ex:Interval3"))));
+        ontology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(
+            new OWLObjectProperty(RDFVocabulary.TIME.INTERVAL_BEFORE),
+            new OWLNamedIndividual(new RDFResource("ex:Interval3")),
+            new OWLNamedIndividual(new RDFResource("ex:Interval4"))));
+
+        List<OWLInference> inferences = await TIMEReasoner.Default.ApplyToOntologyAsync(ontology, new OWLReasonerOptions { EnableIterativeReasoning = enableIterativeReasoning });
+
+        Assert.HasCount(expectedInferences, inferences);
+        Assert.HasCount(3 + expectedInferences, ontology.AssertionAxioms);
+        Assert.IsTrue(inferences.All(inference => ontology.AssertionAxioms.Contains((OWLAssertionAxiom)inference.Axiom)));
     }
 }

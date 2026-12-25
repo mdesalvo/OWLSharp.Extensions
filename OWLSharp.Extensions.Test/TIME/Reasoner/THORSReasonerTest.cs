@@ -15,6 +15,7 @@
 */
 
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OWLSharp.Extensions.TIME;
@@ -58,5 +59,21 @@ public class THORSReasonerTest : TIMETestOntology
         Assert.HasCount(1, inferences);
         Assert.IsTrue(((OWLObjectPropertyAssertion)inferences[0].Axiom).SourceIndividualExpression.GetIRI().Equals(new RDFResource("ex:JurassicCretaceousBoundary")));
         Assert.IsTrue(((OWLObjectPropertyAssertion)inferences[0].Axiom).TargetIndividualExpression.GetIRI().Equals(new RDFResource("ex:CretaceousPaleogeneBoundary")));
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task ShouldMergeInferencesWithOrWithoutIteration(bool enableIterativeReasoning)
+    {
+        TIMEOrdinalReferenceSystem timescale = new TIMEOrdinalReferenceSystem(new RDFResource("ex:Timescale"));
+        timescale.DeclareEra(new RDFResource("ex:Cretaceous"),
+            new TIMEInstant(new RDFResource("ex:JurassicCretaceousBoundary")),
+            new TIMEInstant(new RDFResource("ex:CretaceousPaleogeneBoundary")));
+
+        List<OWLInference> inferences = await THORSReasoner.Default.ApplyToOntologyAsync(timescale.Ontology, new OWLReasonerOptions { EnableIterativeReasoning = enableIterativeReasoning });
+
+        Assert.HasCount(1, inferences);
+        Assert.IsTrue(timescale.Ontology.AssertionAxioms.Contains((OWLAssertionAxiom)inferences[0].Axiom));
     }
 }

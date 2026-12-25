@@ -104,15 +104,20 @@ namespace OWLSharp.Extensions.TIME
                 OWLEvents.RaiseInfo($"Completed THORS reasoner on ontology {ontology.IRI} => {inferences.Count} unique inferences");
                 #endregion
 
-                #region Iterate
-                if (reasonerOptions.EnableIterativeReasoning && inferences.Count > 0)
+                #region Merge
+                if (inferences.Count > 0)
                 {
                     OWLEvents.RaiseInfo("Merging THORS inferences...");
 
-                    //The orderings entailed are new to the ontology and distinct: they enter as assertions the next round reads
+                    //The orderings entailed are new to the ontology and distinct: the ontology gets them as assertions, whether or not another round follows
                     ontology.AssertionAxioms.AddRange(inferences.Select(inf => (OWLAssertionAxiom)inf.Axiom));
-                    reasonerOptions.CurrentIteration = 1;
-                    inferences.AddRange(await ApplyToOntologyAsync(ontology, reasonerOptions));
+
+                    //They may entail others in turn: the next round reads them, until one finds nothing new
+                    if (reasonerOptions.EnableIterativeReasoning)
+                    {
+                        reasonerOptions.CurrentIteration = 1;
+                        inferences.AddRange(await ApplyToOntologyAsync(ontology, reasonerOptions));
+                    }
                 }
                 #endregion
             }
