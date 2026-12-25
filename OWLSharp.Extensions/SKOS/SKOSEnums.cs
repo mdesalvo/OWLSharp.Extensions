@@ -82,11 +82,11 @@ namespace OWLSharp.Extensions.SKOS
             /// </summary>
             CloseMatch = 2,
             /// <summary>
-            /// States that the left concept has a broader meaning than the right concept in another scheme (skos:broadMatch)
+            /// States that the right concept, of another scheme, has a broader meaning than the left concept (skos:broadMatch)
             /// </summary>
             BroadMatch = 3,
             /// <summary>
-            /// States that the left concept has a narrower meaning than the right concept in another scheme (skos:narrowMatch)
+            /// States that the right concept, of another scheme, has a narrower meaning than the left concept (skos:narrowMatch)
             /// </summary>
             NarrowMatch = 4,
             /// <summary>
