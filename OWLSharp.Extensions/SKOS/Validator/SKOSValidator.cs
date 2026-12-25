@@ -29,7 +29,7 @@ namespace OWLSharp.Extensions.SKOS
     /// conforms to the SKOS data model specification. It verifies structural integrity by
     /// ensuring that concepts have required properties (like preferred labels),
     /// validates semantic consistency of hierarchical relationships (broader/narrower),
-    /// detects logical issues like concept scheme violations or orphaned concepts,
+    /// detects logical issues like concept scheme violations or orphaned concepts
     /// and checks for SKOS-specific constraints such as label conflicts or invalid
     /// documentation properties. It helps at maintaining quality and interoperability
     /// of controlled vocabularies by identifying violations of SKOS integrity rules defined
@@ -124,6 +124,18 @@ namespace OWLSharp.Extensions.SKOS
                             break;
                         case SKOSEnums.SKOSValidatorRules.HierarchyCycleAnalysis:
                             issueRegistry[SKOSHierarchyCycleAnalysisRule.rulename] = await SKOSHierarchyCycleAnalysisRule.ExecuteRuleAsync(knowledgeContext.ForRule());
+                            break;
+                        case SKOSEnums.SKOSValidatorRules.MissingPreferredLabelAnalysis:
+                            issueRegistry[SKOSMissingPreferredLabelAnalysisRule.rulename] = await SKOSMissingPreferredLabelAnalysisRule.ExecuteRuleAsync(knowledgeContext.ForRule());
+                            break;
+                        case SKOSEnums.SKOSValidatorRules.IsolatedConceptAnalysis:
+                            issueRegistry[SKOSIsolatedConceptAnalysisRule.rulename] = await SKOSIsolatedConceptAnalysisRule.ExecuteRuleAsync(knowledgeContext.ForRule());
+                            break;
+                        case SKOSEnums.SKOSValidatorRules.TopConceptAnalysis:
+                            issueRegistry[SKOSTopConceptAnalysisRule.rulename] = await SKOSTopConceptAnalysisRule.ExecuteRuleAsync(knowledgeContext.ForRule());
+                            break;
+                        case SKOSEnums.SKOSValidatorRules.SchemeMappingAnalysis:
+                            issueRegistry[SKOSSchemeMappingAnalysisRule.rulename] = await SKOSSchemeMappingAnalysisRule.ExecuteRuleAsync(knowledgeContext.ForRule());
                             break;
                     }
 

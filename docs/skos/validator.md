@@ -1,16 +1,16 @@
 ---
 title: Validating a vocabulary
 permalink: /skos/validator/
-tagline: The 10 checks of the SKOS validator on the new styles of WineScope
-lede: The SKOS validator reads the concepts of an ontology and reports the ones that break the rules of SKOS, such as 2 preferred names in one language or a name both shown and hidden. It warns about what SKOS allows but a vocabulary rarely means, such as a hierarchy that turns back on itself or 2 grapes sharing a barrel code.
+tagline: The 14 checks of the SKOS validator on the new styles of WineScope
+lede: The SKOS validator reads the concepts of an ontology and reports the ones that break the rules of SKOS, such as 2 preferred names in one language or a name both shown and hidden. It warns about what SKOS allows but a vocabulary rarely means, such as a hierarchy that turns back on itself, 2 grapes sharing a barrel code or a style with no name.
 ---
 
 > In the [SHACL validation](https://mdesalvo.github.io/RDFSharp/model/shacl-validation/) chapter of the RDFSharp manual an import brought `vrd:nero-2024` with 4 mistakes in 3 lines of data; in [A bad import](https://mdesalvo.github.io/OWLSharp/validation/bad-import/) of the OWLSharp manual the validator of OWLSharp took the next one apart. Now *WineScope* sends the 2026 edition of its styles, typed by hand by an editor in a hurry. Before the sales office maps it onto *Guida ai Calici*, the SKOS validator reads it.
 {: .story}
 
-## The 10 rules
+## The 14 rules
 
-`SKOSValidator` holds a list of rules, `SKOSEnums.SKOSValidatorRules`; `SKOSValidator.Default` has all 10. `ApplyToOntologyAsync` runs them in parallel on the ontology and returns the list of `OWLIssue` they found, each with its `Severity`, `RuleName`, `Description` (what the rule wants) and `Suggestion` (which concepts to look at). An issue is an `Error` when the concepts break an integrity condition of SKOS, a `Warning` when SKOS allows what they do but a vocabulary rarely means it.
+`SKOSValidator` holds a list of rules, `SKOSEnums.SKOSValidatorRules`; `SKOSValidator.Default` has all 14. `ApplyToOntologyAsync` runs them in parallel on the ontology and returns the list of `OWLIssue` they found, each with its `Severity`, `RuleName`, `Description` (what the rule wants) and `Suggestion` (which concepts to look at). An issue is an `Error` when the concepts break an integrity condition of SKOS, a `Warning` when SKOS allows what they do but a vocabulary rarely means it.
 
 | Rule | Reports a concept that | Severity | SKOS Reference |
 |---|---|---|---|
@@ -24,8 +24,14 @@ lede: The SKOS validator reads the concepts of an ontology and reports the ones 
 | `NarrowerConceptAnalysis` | is narrower than a concept it is also broader than, related to or mapped to | `Error` when related, `Warning` otherwise | S27 |
 | `RelatedConceptAnalysis` | is related (`skos:related`, `skos:relatedMatch`) to a concept it is also broader, narrower or mapped to | `Error` when broader, narrower or a `skos:relatedMatch` beside an exact match, `Warning` otherwise | S27, S46 |
 | `CloseOrExactMatchConceptAnalysis` | is a close or exact match of a concept it is also related to or an exact match of one it has a broad or narrow match with | `Error` for an exact match beside a broad, narrow or related match, `Warning` otherwise | S46 |
+| `MissingPreferredLabelAnalysis` | has neither a `skos:prefLabel` nor a `skosxl:prefLabel` with a literal form | `Warning` | section 5.6.4 |
+| `IsolatedConceptAnalysis` | is in no scheme and in no collection and has no relation with another concept | `Warning` | |
+| `TopConceptAnalysis` | is a top concept of a scheme and has a broader concept in the same scheme | `Warning` | section 4.6.3 |
+| `SchemeMappingAnalysis` | has a mapping relation with a concept of its own scheme | `Warning` | section 10.6.1 |
 
-The rules read each relation with its inverse and its symmetry, as the getters of `SKOSHelper` do: a clash is found whichever of the 2 concepts its links are asserted on. Each rule reports each pair of concepts once. They follow `skos:broaderTransitive`, `skos:narrowerTransitive` and `skos:exactMatch` to the end of their chains, so the cycle check sees a loop of any length written with `skos:broaderTransitive`. A loop of plain `skos:broader` links, A over B over C over A, is not reported: SKOS makes a chain of them transitive only through `skos:broaderTransitive` (S22, S24). The rules do no reasoning of their own: a clash that only a reasoner would bring out stays hidden, unless the reasoner of OWLSharp runs before them, as [a loop of 3 styles](#a-loop-of-3-styles) shows.
+The first 10 rules look for what contradicts itself, the last 4 for what is missing or out of place. What a concept lacks is looked for under all its names: `dbr:Sangiovese`, which is `owl:sameAs` `vrd:sangiovese`, needs no label of its own.
+
+The rules read each relation with its inverse and its symmetry, as the getters of `SKOSHelper` do: a clash is found whichever of the 2 concepts its links are asserted on. Each rule reports each pair of concepts once. They follow `skos:broaderTransitive`, `skos:narrowerTransitive` and `skos:exactMatch` to the end of their chains, so the cycle check sees a loop of any length written with `skos:broaderTransitive`. A loop of plain `skos:broader` links, A over B over C over A, is not reported: SKOS makes a chain of them transitive only through `skos:broaderTransitive` (S22, S24). The rules do no reasoning of their own: a clash that only a reasoner would bring out stays hidden, unless the reasoner of OWLSharp runs before them, as [a loop of 3 styles](#a-loop-of-3-styles) shows. In the same way the [SKOS reasoner]({{ '/skos/labels/#a-brunello-at-the-counter' | relative_url }}) brings out the clashes between a SKOS-XL label and a plain one.
 
 ```csharp
 using OWLSharp;
@@ -153,6 +159,59 @@ Console.WriteLine($"{issues.Count} issues");
 </div>
 
 Each helper wrote 2 assertions, the link and its inverse or symmetric half, so each fix removes 2. The styles of 2026 can now be mapped onto *Guida ai Calici*, as [Mappings and collections]({{ '/skos/mappings/' | relative_url }}) did with those of 2025.
+
+## The style nobody can find
+
+A week later the editor writes again: *WineScope* has a new style for orange wines, its website now opens on the dessert wines and readers who like the whites should be shown the sparkling wines too. Nothing contradicts anything, yet the sales office cannot find the orange wines anywhere.
+
+```csharp
+OWLNamedIndividual orangeWines = new RDFResource(ws + "orange").ToEntity<OWLNamedIndividual>();
+OWLObjectProperty hasTopConcept = RDFVocabulary.SKOS.HAS_TOP_CONCEPT.ToEntity<OWLObjectProperty>();
+
+vallerosa.DeclareConcept(orangeWines);
+vallerosa.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(hasTopConcept, styles, dessertWines));
+vallerosa.DeclareMappingConcept(whiteWines, sparklingWines, SKOSEnums.SKOSMappingRelation.RelatedMatch);
+
+issues = await SKOSValidator.Default.ApplyToOntologyAsync(vallerosa);
+foreach (OWLIssue issue in issues)
+    Console.WriteLine($"{issue.Severity} | {issue.RuleName} | {Short(issue.Suggestion)}");
+```
+
+<div class="result" markdown="1">
+
+```
+Warning | MissingPreferredLabelAnalysis | SKOS concept 'ws:orange' should be given a preferred label
+Warning | IsolatedConceptAnalysis | SKOS concept 'ws:orange' should be in a scheme, in a collection or linked to another concept
+Warning | TopConceptAnalysis | SKOS concept 'ws:dessert' should not be a top concept of scheme 'ws:styles', since it has a broader concept there
+Warning | SchemeMappingAnalysis | SKOS concepts 'ws:white' and 'ws:sparkling' of scheme 'ws:styles' should be linked by skos:broader, skos:narrower or skos:related instead of a mapping relation
+```
+
+</div>
+
+The orange wines have no name and no shelf: they are in the file, but no list prints them and no walk from the scheme reaches them. The dessert wines cannot be on top, since the editor filed them under the sweet ones. The whites and the sparkling wines are 2 styles of the same guide, while a mapping links the styles of 2 guides: between them the relation is `skos:related`. SKOS allows all of it, so all 4 are warnings.
+
+The editor gives the orange wines a name and a scheme, takes the dessert wines off the top and relates the 2 styles:
+
+```csharp
+OWLObjectProperty relatedMatch = RDFVocabulary.SKOS.RELATED_MATCH.ToEntity<OWLObjectProperty>();
+
+vallerosa.AssertionAxioms.RemoveAll(axiom => Links(axiom, hasTopConcept, styles, dessertWines)
+    || Links(axiom, relatedMatch, whiteWines, sparklingWines) || Links(axiom, relatedMatch, sparklingWines, whiteWines));
+
+vallerosa.DeclareConcept(orangeWines, new[] { new OWLLiteral(new RDFPlainLiteral("Orange wines", "en")) }, styles);
+vallerosa.DeclareRelatedConcept(whiteWines, sparklingWines);
+
+issues = await SKOSValidator.Default.ApplyToOntologyAsync(vallerosa);
+Console.WriteLine($"{issues.Count} issues");
+```
+
+<div class="result" markdown="1">
+
+```
+0 issues
+```
+
+</div>
 
 ## A loop of 3 styles
 

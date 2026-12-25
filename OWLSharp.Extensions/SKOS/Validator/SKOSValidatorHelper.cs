@@ -59,9 +59,8 @@ namespace OWLSharp.Extensions.SKOS
             //The clashes found, one per pair of concepts
             List<OWLIssue> issues = new List<OWLIssue>();
 
-            //Only the individuals typed as skos:Concept are compared: the domain of a SKOS relation never makes a concept of its subject
-            HashSet<RDFResource> concepts = new HashSet<RDFResource>(OWLAssertionAxiomHelper.GetIndividualsOf(knowledgeContext.Ontology,
-                RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(), true, knowledgeContext).Select(concept => concept.GetIRI()));
+            //Only the concepts of the vocabulary are compared, whatever else its relations link
+            HashSet<RDFResource> concepts = ReadConcepts(knowledgeContext);
 
             //Both relations are read as the getters read them, so a clash is found whichever way its links are asserted
             Dictionary<RDFResource, HashSet<RDFResource>> aLinks = ReadConceptLinks(knowledgeContext, propertyA);
@@ -111,9 +110,67 @@ namespace OWLSharp.Extensions.SKOS
         }
 
         /// <summary>
+        /// Gives the concepts of the vocabulary.
+        /// </summary>
+        internal static HashSet<RDFResource> ReadConcepts(OWLKnowledgeContext knowledgeContext)
+            //Only the individuals typed as skos:Concept count: the domain of a SKOS relation never makes a concept of its subject
+            => new HashSet<RDFResource>(OWLAssertionAxiomHelper.GetIndividualsOf(knowledgeContext.Ontology,
+                RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(), true, knowledgeContext).Select(concept => concept.GetIRI()));
+
+        /// <summary>
+        /// Gives the concepts which are not among the given individuals under any of their names, each concept once.
+        /// </summary>
+        internal static List<RDFResource> ReadConceptsLeftOut(OWLKnowledgeContext knowledgeContext, HashSet<RDFResource> individuals)
+        {
+            //The concepts left out, under the first of their names
+            List<RDFResource> conceptsLeftOut = new List<RDFResource>();
+
+            //owl:sameAs gives a concept more names, such as the DBpedia one of a grape: what the ontology says of one name holds for all,
+            //so the names are looked up together and never again
+            HashSet<RDFResource> visitedNames = new HashSet<RDFResource>();
+            foreach (OWLIndividualExpression concept in OWLAssertionAxiomHelper.GetIndividualsOf(knowledgeContext.Ontology,
+                         RDFVocabulary.SKOS.CONCEPT.ToEntity<OWLClass>(), true, knowledgeContext).Where(concept => !visitedNames.Contains(concept.GetIRI())))
+            {
+                //The concept is left out when none of its names is among the individuals
+                List<RDFResource> conceptNames = knowledgeContext.GetEqualityClass(concept).ConvertAll(name => name.GetIRI());
+                visitedNames.UnionWith(conceptNames);
+                if (!conceptNames.Exists(individuals.Contains))
+                    conceptsLeftOut.Add(concept.GetIRI());
+            }
+
+            //The concepts left out go to the rules on what a concept lacks
+            return conceptsLeftOut;
+        }
+
+        /// <summary>
+        /// Gives the schemes each concept is a top concept of, by concept.
+        /// </summary>
+        internal static ILookup<RDFResource, RDFResource> ReadTopConceptSchemes(OWLKnowledgeContext knowledgeContext)
+        {
+            //skos:hasTopConcept names the scheme first, its inverse skos:topConceptOf names the concept first
+            List<OWLObjectPropertyAssertion> topConceptOfAsns = knowledgeContext.GetObjectAssertions(new OWLObjectProperty(RDFVocabulary.SKOS.TOP_CONCEPT_OF));
+            List<OWLObjectPropertyAssertion> hasTopConceptAsns = knowledgeContext.GetObjectAssertions(new OWLObjectProperty(RDFVocabulary.SKOS.HAS_TOP_CONCEPT));
+
+            //A top concept stated in both ways gets its scheme twice, which no rule counts
+            return topConceptOfAsns.Select(asn => new { Concept = asn.SourceIndividualExpression.GetIRI(), Scheme = asn.TargetIndividualExpression.GetIRI() })
+                                   .Concat(hasTopConceptAsns.Select(asn => new { Concept = asn.TargetIndividualExpression.GetIRI(), Scheme = asn.SourceIndividualExpression.GetIRI() }))
+                                   .ToLookup(top => top.Concept, top => top.Scheme);
+        }
+
+        /// <summary>
+        /// Gives the schemes each concept belongs to, by concept.
+        /// </summary>
+        internal static ILookup<RDFResource, RDFResource> ReadConceptSchemes(OWLKnowledgeContext knowledgeContext)
+            //A top concept belongs to its scheme even when no skos:inScheme says it (S7), as the getters of the concepts of a scheme read it
+            => knowledgeContext.GetObjectAssertions(new OWLObjectProperty(RDFVocabulary.SKOS.IN_SCHEME))
+                .Select(asn => new { Concept = asn.SourceIndividualExpression.GetIRI(), Scheme = asn.TargetIndividualExpression.GetIRI() })
+                .Concat(ReadTopConceptSchemes(knowledgeContext).SelectMany(topSchemes => topSchemes, (topSchemes, scheme) => new { Concept = topSchemes.Key, Scheme = scheme }))
+                .ToLookup(membership => membership.Concept, membership => membership.Scheme);
+
+        /// <summary>
         /// Gives the concepts that the given SKOS semantic relation links to each concept, its inverse and its transitivity included.
         /// </summary>
-        private static Dictionary<RDFResource, HashSet<RDFResource>> ReadConceptLinks(OWLKnowledgeContext knowledgeContext, RDFResource property)
+        internal static Dictionary<RDFResource, HashSet<RDFResource>> ReadConceptLinks(OWLKnowledgeContext knowledgeContext, RDFResource property)
         {
             //The links asserted with the relation, by the concept they start from
             List<OWLObjectPropertyAssertion> forwardAsns = knowledgeContext.GetObjectAssertions(new OWLObjectProperty(property));

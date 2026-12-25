@@ -53,7 +53,7 @@ Bottega Arno is 48 km from the cellar
 OWLSharp.Extensions ships as a NuGet package targeting `netstandard2.0`, `net8.0` and `net10.0`, built on OWLSharp. The T-BOX of each standard comes embedded in it: nothing is downloaded. Its 3 parts work on the same ontology object, each one independent of the others.
 
 <div class="cards">
-  <a class="card" href="{{ '/skos/' | relative_url }}"><span class="kind">OWLSharp.Extensions.SKOS</span><h3>Vocabularies</h3><p>Concept schemes, broader and narrower concepts, labels and notations, SKOS-XL, mappings between schemes, collections. A validator with 10 checks.</p></a>
+  <a class="card" href="{{ '/skos/' | relative_url }}"><span class="kind">OWLSharp.Extensions.SKOS</span><h3>Vocabularies</h3><p>Concept schemes, broader and narrower concepts, labels and notations, SKOS-XL, mappings between schemes, collections. A reasoner that brings SKOS-XL labels back to plain ones and a validator with 14 checks.</p></a>
   <a class="card" href="{{ '/time/' | relative_url }}"><span class="kind">OWLSharp.Extensions.TIME</span><h3>Time</h3><p>Instants and intervals in any calendar or scale, the 13 relations of Allen, a reasoner that deduces them and a validator that finds the ones that clash.</p></a>
   <a class="card" href="{{ '/geo/' | relative_url }}"><span class="kind">OWLSharp.Extensions.GEO</span><h3>Space</h3><p>Points, lines and areas in WKT and GML. Distances, lengths, areas, buffers and hulls, the spatial relations of Simple Features, a reasoner that deduces the ones of RCC8 and a validator for shapes and relations.</p></a>
 </div>

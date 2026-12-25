@@ -8,16 +8,17 @@ lede: "The SKOS part of OWLSharp.Extensions speaks SKOS, the W3C vocabulary for 
 
 ## What you find here
 
-Everything lives in the `OWLSharp.Extensions.SKOS` namespace, next to the ontology and validator namespaces of OWLSharp it works with.
+Everything lives in the `OWLSharp.Extensions.SKOS` namespace, next to the ontology, reasoner and validator namespaces of OWLSharp it works with.
 
 <!-- pagecheck: skip -->
 ```csharp
 using OWLSharp.Ontology;
+using OWLSharp.Reasoner;
 using OWLSharp.Validator;
 using OWLSharp.Extensions.SKOS;
 ```
 
-The first chapter makes a grape a concept of a scheme and shows how a concept differs from a class. The second files concepts under broader ones and links the ones that go together, then reads the whole hierarchy back. The third gives a concept its names: preferred, alternative and hidden labels, SKOS-XL labels with facts of their own, codes. The fourth maps the categories of *Guida ai Calici* onto those of *WineScope* and gathers the grapes of a blend in a collection. The last runs the 10 checks of the SKOS validator on a scheme written in a hurry.
+The first chapter makes a grape a concept of a scheme and shows how a concept differs from a class. The second files concepts under broader ones and links the ones that go together, then reads the whole hierarchy back. The third gives a concept its names: preferred, alternative and hidden labels, SKOS-XL labels with facts of their own, codes; the SKOS reasoner turns the SKOS-XL labels into plain ones. The fourth maps the categories of *Guida ai Calici* onto those of *WineScope* and gathers the grapes of a blend in a collection. The last runs the 14 checks of the SKOS validator on a scheme written in a hurry.
 
 {% include layer-cards.html group="Vocabularies" %}
 

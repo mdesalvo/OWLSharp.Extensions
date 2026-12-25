@@ -72,6 +72,7 @@ AnnotationAssertion( skos:altLabel vrd:sangiovese "Nielluccio"@FR )
 ```csharp
 using OWLSharp;
 using OWLSharp.Ontology;
+using OWLSharp.Reasoner;
 using OWLSharp.Extensions.SKOS;
 using RDFSharp.Model;
 
@@ -255,7 +256,63 @@ vallerosa.DeclareAnnotationAxiom(new OWLAnnotationAssertion(comment, morellinoLa
 
 </div>
 
-SKOS-XL says that a `skosxl:altLabel` with its literal form is also a plain `skos:altLabel` (S56, with S55 and S57 for the other 2), through property chains. The embedded SKOS-XL ontology does not carry those chains, so neither the helpers nor the reasoner derive the plain label: a search that must find XL labels too reads `skosxl:literalForm` itself, or the cooperative keeps both forms, as Sangiovese does with Morellino.
+Sangiovese keeps both forms of the name: the plain label for the search box, the SKOS-XL one for its story.
+
+## A Brunello at the counter
+
+In Siena the customers of Enoteca del Campo ask for "a Brunello", the name of Sangiovese around Montalcino. The cooperative adds it with its story, as it did with Morellino, but forgets the plain label. The search box finds nothing:
+
+```csharp
+OWLNamedIndividual brunelloLabel = new RDFResource(vrd + "label-brunello").ToEntity<OWLNamedIndividual>();
+
+vallerosa.DeclareLabel(brunelloLabel, new OWLLiteral(new RDFPlainLiteral("Brunello", "it")));
+vallerosa.DeclareAlternativeLabel(sangiovese, brunelloLabel);
+vallerosa.DeclareAnnotationAxiom(new OWLAnnotationAssertion(comment, brunelloLabel.GetIRI(), new OWLLiteral(new RDFPlainLiteral("The name of Sangiovese around Montalcino.", "en"))));
+
+Console.WriteLine($"{FindGrapes("Brunello").Count} grapes");
+```
+
+<div class="result" markdown="1">
+
+```
+0 grapes
+```
+
+</div>
+
+For SKOS-XL the name is there already: a concept with a `skosxl:altLabel` has the text of that label as a plain `skos:altLabel`. The reasoner of OWLSharp cannot tell. The rule is a chain of 2 properties that ends on a literal, while the chains of OWL2 link individuals only; the SKOS-XL ontology itself leaves it in a comment. `SKOSReasoner` has it, with one rule per kind of label in `SKOSEnums.SKOSReasonerRules`:
+
+| Rule | From the literal form of a | Deduces a | SKOS Reference |
+|---|---|---|---|
+| `PreferredLabelEntailment` | `skosxl:prefLabel` | `skos:prefLabel` | S55 |
+| `AlternativeLabelEntailment` | `skosxl:altLabel` | `skos:altLabel` | S56 |
+| `HiddenLabelEntailment` | `skosxl:hiddenLabel` | `skos:hiddenLabel` | S57 |
+
+`SKOSReasoner.Default` has all 3, while `AddRule` builds a reasoner with only the ones you choose. `ApplyToOntologyAsync` adds the plain labels to the ontology and returns them as a list of `OWLInference`:
+
+```csharp
+List<OWLInference> plainLabels = await SKOSReasoner.Default.ApplyToOntologyAsync(vallerosa);
+foreach (OWLInference inference in plainLabels)
+{
+    OWLAnnotationAssertion plainLabel = (OWLAnnotationAssertion)inference.Axiom;
+    Console.WriteLine($"{inference.RuleName}: {plainLabel.SubjectIRI} {plainLabel.ValueLiteral.Value}");
+}
+
+WinesOf("Brunello");
+```
+
+<div class="result" markdown="1">
+
+```
+SKOSAlternativeLabelEntailmentRule: https://vallerosa.example/id/sangiovese Brunello
+Brunello: https://vallerosa.example/id/rosso-2021
+Brunello: https://vallerosa.example/id/riserva-2019
+Brunello: https://vallerosa.example/id/rosato-2024
+```
+
+</div>
+
+One label only: a plain label that is already there, as Morellino is, is not deduced again. The shop in Siena can now offer the Reserve to whoever asks for a Brunello, with a word on where the name comes from.
 
 ## The codes on the barrels
 
