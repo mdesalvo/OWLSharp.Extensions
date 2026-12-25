@@ -15,6 +15,7 @@
 */
 
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using NetTopologySuite.Geometries;
 using OWLSharp.Extensions.GEO;
 using OWLSharp.Ontology;
 using RDFSharp.Model;
@@ -3677,6 +3678,43 @@ public class GEOHelperTest
         //WGS84 (EPSG:4326) is explicitly allowed
         Assert.IsNotNull(await GEOHelper.GetCentroidOfFeatureAsync(
             new OWLLiteral(new RDFTypedLiteral("SRID=4326;POINT(9.18 45.46)", RDFModelEnums.RDFDatatypes.GEOSPARQL_WKT))));
+    }
+
+    [TestMethod]
+    [DataRow("<http://www.opengis.net/def/crs/OGC/1.3/CRS84> POLYGON((9 45, 10 45, 10 47, 9 45))")] //longitude first
+    [DataRow("<http://www.opengis.net/def/crs/EPSG/0/4326> POLYGON((45 9, 45 10, 47 10, 45 9))")] //latitude first
+    public void ShouldReadWKTLiteralInAxisOrderOfItsCRS(string wktLiteral)
+    {
+        Geometry geometry = GEOHelper.ParseAndValidateWGS84Geometry(new RDFTypedLiteral(wktLiteral, RDFModelEnums.RDFDatatypes.GEOSPARQL_WKT));
+
+        Assert.AreEqual("POLYGON ((9 45, 10 45, 10 47, 9 45))", geometry.AsText());
+        Assert.AreEqual(new Envelope(9, 10, 45, 47), geometry.EnvelopeInternal);
+        Assert.AreEqual(4326, geometry.SRID);
+    }
+
+    [TestMethod]
+    [DataRow("<http://www.opengis.net/def/crs/EPSG/0/3857> POINT(1261250 5363100)")]
+    [DataRow("<http://www.opengis.net/def/crs/OGC/1.3/CRS84> SRID=3857;POINT(1261250 5363100)")] //the prefix contradicts the IRI
+    public async Task ShouldRejectWKTLiteralWithNonWGS84CRSAsync(string wktLiteral)
+        => await Assert.ThrowsExactlyAsync<OWLException>(async () => await GEOHelper.GetCentroidOfFeatureAsync(
+            new OWLLiteral(new RDFTypedLiteral(wktLiteral, RDFModelEnums.RDFDatatypes.GEOSPARQL_WKT))));
+
+    [TestMethod]
+    [DataRow("<http://www.opengis.net/def/crs/OGC/1.3/CRS84> POINT(11.33 43.34)", true)]
+    [DataRow("<http://www.opengis.net/def/crs/EPSG/0/4326> POINT(43.34 11.33)", true)]
+    [DataRow("<http://www.opengis.net/def/crs/EPSG/0/3857> POINT(1261250 5363100)", false)] //counts as absent
+    public async Task ShouldReadGeometryOfOntologyWithCRSAsync(string wktLiteral, bool isReadable)
+    {
+        OWLOntology geoOntology = new OWLOntology();
+        geoOntology.DeclarePointFeature(new OWLNamedIndividual(new RDFResource("ex:Cellar")), new GEOPoint(new RDFResource("ex:CellarGeom"), (11.33, 43.34)));
+        geoOntology.DeclareAssertionAxiom(new OWLClassAssertion(RDFVocabulary.GEOSPARQL.FEATURE.ToEntity<OWLClass>(), new OWLNamedIndividual(new RDFResource("ex:Shop"))));
+        geoOntology.DeclareAssertionAxiom(new OWLObjectPropertyAssertion(RDFVocabulary.GEOSPARQL.DEFAULT_GEOMETRY.ToEntity<OWLObjectProperty>(), new OWLNamedIndividual(new RDFResource("ex:Shop")), new OWLNamedIndividual(new RDFResource("ex:ShopGeom"))));
+        geoOntology.DeclareAssertionAxiom(new OWLDataPropertyAssertion(RDFVocabulary.GEOSPARQL.AS_WKT.ToEntity<OWLDataProperty>(), new OWLNamedIndividual(new RDFResource("ex:ShopGeom")),
+            new OWLLiteral(new RDFTypedLiteral(wktLiteral, RDFModelEnums.RDFDatatypes.GEOSPARQL_WKT))));
+
+        double? distance = await GEOHelper.GetDistanceBetweenFeaturesAsync(geoOntology, new OWLNamedIndividual(new RDFResource("ex:Cellar")), new OWLNamedIndividual(new RDFResource("ex:Shop")));
+
+        Assert.AreEqual(isReadable ? 0d : null, distance);
     }
 
     [TestMethod]

@@ -101,9 +101,6 @@ With 2 corners swapped the border crosses itself and the plot is a bow tie: it h
 
 Nothing is said about the deed. A shape that is not valid has no defined inside, so it cannot contradict anyone. `GeometryRelationAnalysis` speaks only when both features have a default geometry it can compare; the [W3C coordinates]({{ '/geo/features/#the-gps-of-the-hail-assessor' | relative_url }}) of a feature without one stand for it as a point. It leaves the RCC8 relations alone unless both shapes are areas.
 
-> A WKT literal that starts with the IRI of its reference system, as GeoSPARQL 1.1 allows, cannot be read by the library yet. Such a literal is reported by `GeometrySerializationAnalysis` even when it is right: take the IRI away if it is the one of CRS84, whose coordinates are already longitude first.
-{: .warn}
-
 ## The second drawing lands next to the first
 
 The surveyor apologizes and sends 4 corners in the right order. The sales office declares them with the helper of [Features and geometries]({{ '/geo/features/' | relative_url }}), which writes the WKT and the GML by itself:

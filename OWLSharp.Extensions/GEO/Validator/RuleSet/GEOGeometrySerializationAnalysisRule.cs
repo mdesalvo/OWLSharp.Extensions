@@ -35,7 +35,7 @@ namespace OWLSharp.Extensions.GEO
         //The spatial queries read the coordinates as degrees of longitude and latitude: those of another reference system would place the feature elsewhere
         internal const string rulesuggCRS = "There should not be GeoSPARQL geometries with a serialization in a reference system other than WGS84";
 
-        //The literal may follow a form of GeoSPARQL that this library does not support, as a reference system IRI before the WKT: it is not called malformed
+        //The literal may follow a form of GeoSPARQL that this library does not support, as a curve in GML: it is not called malformed
         internal const string rulesuggUnreadable = "There should not be GeoSPARQL geometries with a serialization that cannot be read as WKT or GML";
 
         //The W3C coordinates are a point written in 2 halves: both are needed, as degrees within their range

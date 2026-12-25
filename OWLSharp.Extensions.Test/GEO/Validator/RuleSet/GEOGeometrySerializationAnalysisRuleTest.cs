@@ -28,13 +28,15 @@ namespace OWLSharp.Extensions.Test.GEO;
 public class GEOGeometrySerializationAnalysisRuleTest
 {
     [TestMethod]
-    public async Task ShouldFlagWKTInOtherReferenceSystem()
+    [DataRow("SRID=3857;POINT(1 1)")]
+    [DataRow("<http://www.opengis.net/def/crs/EPSG/0/3857> POINT(1 1)")]
+    public async Task ShouldFlagWKTInOtherReferenceSystem(string wktLiteral)
     {
         OWLOntology ontology = new OWLOntology();
         ontology.DeclareAssertionAxiom(new OWLDataPropertyAssertion(
             new OWLDataProperty(RDFVocabulary.GEOSPARQL.AS_WKT),
             new OWLNamedIndividual(new RDFResource("ex:Geom")),
-            new OWLLiteral(new RDFTypedLiteral("SRID=3857;POINT(1 1)", RDFModelEnums.RDFDatatypes.GEOSPARQL_WKT))));
+            new OWLLiteral(new RDFTypedLiteral(wktLiteral, RDFModelEnums.RDFDatatypes.GEOSPARQL_WKT))));
 
         List<OWLIssue> issues = await GEOGeometrySerializationAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology));
 
@@ -42,7 +44,7 @@ public class GEOGeometrySerializationAnalysisRuleTest
         Assert.AreEqual(OWLEnums.OWLIssueSeverity.Warning, issues[0].Severity);
         Assert.AreEqual(GEOGeometrySerializationAnalysisRule.rulename, issues[0].RuleName);
         Assert.AreEqual(GEOGeometrySerializationAnalysisRule.rulesuggCRS, issues[0].Description);
-        Assert.AreEqual("GEO geometry 'ex:Geom' should have its geo:asWKT serialization converted to WGS84, longitude first: 'SRID=3857;POINT(1 1)'", issues[0].Suggestion);
+        Assert.AreEqual($"GEO geometry 'ex:Geom' should have its geo:asWKT serialization converted to WGS84, longitude first: '{wktLiteral}'", issues[0].Suggestion);
     }
 
     [TestMethod]
@@ -137,14 +139,17 @@ public class GEOGeometrySerializationAnalysisRuleTest
     }
 
     [TestMethod]
-    public async Task ShouldNotFlagWGS84Serializations()
+    [DataRow("SRID=4326;POINT(1 1)")]
+    [DataRow("<http://www.opengis.net/def/crs/OGC/1.3/CRS84> POINT(1 1)")]
+    [DataRow("<http://www.opengis.net/def/crs/EPSG/0/4326> POINT(1 1)")]
+    public async Task ShouldNotFlagWGS84Serializations(string wktLiteral)
     {
         OWLOntology ontology = new OWLOntology();
         ontology.DeclarePointFeature(new OWLNamedIndividual(new RDFResource("ex:Shop")), new GEOPoint(new RDFResource("ex:ShopGeom"), (9, 45)));
         ontology.DeclareAssertionAxiom(new OWLDataPropertyAssertion(
             new OWLDataProperty(RDFVocabulary.GEOSPARQL.AS_WKT),
             new OWLNamedIndividual(new RDFResource("ex:Geom")),
-            new OWLLiteral(new RDFTypedLiteral("SRID=4326;POINT(1 1)", RDFModelEnums.RDFDatatypes.GEOSPARQL_WKT))));
+            new OWLLiteral(new RDFTypedLiteral(wktLiteral, RDFModelEnums.RDFDatatypes.GEOSPARQL_WKT))));
 
         Assert.IsEmpty(await GEOGeometrySerializationAnalysisRule.ExecuteRuleAsync(new OWLKnowledgeContext(ontology)));
     }

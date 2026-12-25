@@ -27,6 +27,7 @@ using NetTopologySuite.IO;
 using NetTopologySuite.IO.GML2;
 using OWLSharp.Ontology;
 using ProjNet.CoordinateSystems.Transformations;
+using RDFSharp;
 using RDFSharp.Model;
 using RDFSharp.Query;
 
@@ -1141,17 +1142,33 @@ namespace OWLSharp.Extensions.GEO
 
         /// <summary>
         /// Parses the given WKT/GML typed literal into its WGS84 geometry, after validating that it does not
-        /// declare a CRS other than WGS84 (EWKT "SRID=..." prefix or GML "srsName" attribute).
+        /// declare a CRS other than WGS84 (CRS IRI or EWKT "SRID=..." prefix before the WKT, GML "srsName" attribute).
         /// </summary>
         /// <exception cref="OWLException"></exception>
         internal static Geometry ParseAndValidateWGS84Geometry(RDFTypedLiteral literal)
         {
             bool isWKT = literal.Datatype.TargetDatatype == RDFModelEnums.RDFDatatypes.GEOSPARQL_WKT;
+            // The CRS IRI is GeoSPARQL and not WKT: NTS gets only the text after it
+            string geometryText = literal.Value;
+            // The axis order belongs to the CRS: EPSG:4326 writes the latitude first, while this library works longitude first
+            bool isLatitudeFirst = false;
             if (isWKT)
             {
+                // GeoSPARQL names the CRS of a WKT literal with an IRI in angle brackets, CRS84 being the one of a literal without it
+                Match crsMatch = RDFShims.WKTReferenceSystemRegex.Value.Match(literal.Value);
+                if (crsMatch.Success)
+                {
+                    string crsIRI = crsMatch.Groups[1].Value;
+                    isLatitudeFirst = string.Equals(crsIRI, "http://www.opengis.net/def/crs/EPSG/0/4326", StringComparison.Ordinal);
+                    // Coordinates of any other CRS would be placed in the wrong point of the globe
+                    if (!isLatitudeFirst && !string.Equals(crsIRI, "http://www.opengis.net/def/crs/OGC/1.3/CRS84", StringComparison.Ordinal))
+                        throw new OWLException($"Cannot analyze geometry because given WKT literal declares a non-WGS84 CRS (only EPSG:4326/CRS84 is supported): '{crsIRI}'");
+                    geometryText = literal.Value.Substring(crsMatch.Length);
+                }
+
                 // Accept only SRID=4326 if SRS is explicitly provided
-                if (literal.Value.TrimStart().StartsWith("SRID=", StringComparison.OrdinalIgnoreCase)
-                     && !literal.Value.TrimStart().StartsWith("SRID=4326;", StringComparison.OrdinalIgnoreCase))
+                if (geometryText.TrimStart().StartsWith("SRID=", StringComparison.OrdinalIgnoreCase)
+                     && !geometryText.TrimStart().StartsWith("SRID=4326;", StringComparison.OrdinalIgnoreCase))
                     throw new OWLException($"Cannot analyze geometry because given WKT literal declares a non-WGS84 SRID (only EPSG:4326 is supported): '{literal.Value}'");
             }
             else
@@ -1167,7 +1184,10 @@ namespace OWLSharp.Extensions.GEO
                 }
             }
 
-            Geometry wgs84Geometry = isWKT ? WKTReader.Read(literal.Value) : GMLReader.Read(literal.Value);
+            Geometry wgs84Geometry = isWKT ? WKTReader.Read(geometryText) : GMLReader.Read(geometryText);
+            // From here on every geometry is longitude first, whatever order it was written in
+            if (isLatitudeFirst)
+                wgs84Geometry.Apply(new RDFGeoConverter.AxisSwapFilter());
             wgs84Geometry.SRID = 4326;
             return wgs84Geometry;
         }
